@@ -2,8 +2,10 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import train_test_split
-from sklearn.model_selection import StratifiedKFold, GridSearchCV, cross_validate
+import dalex as dx
+import os
+import warnings
+from sklearn.model_selection import StratifiedKFold, GridSearchCV, cross_validate, train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
@@ -12,7 +14,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.svm import SVC
 from sklearn.metrics import confusion_matrix, recall_score, roc_auc_score, make_scorer, RocCurveDisplay
 
-data = pd.read_csv("c:/Users/Kasia/Desktop/IiE/II stopień/Uczenie maszynowe/Uczenie maszynowe/Uczenie-maszynowe/projekt/Telco.csv")
+data = pd.read_csv("Telco.csv")
 
 # Podstawowe informacje na temat danych
 print(data.head())
@@ -173,15 +175,17 @@ wk = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 # Regresja logistyczna
 reg_log = Pipeline([
-    ("scaler", StandardScaler()),("model", LogisticRegression(class_weight="balanced", max_iter=10000)),
+    ("scaler", StandardScaler()), ("model", LogisticRegression(class_weight="balanced", max_iter=10000)),
 ])
-siatka_reg_log = GridSearchCV(reg_log, {"model__C": [0.001, 0.01, 0.1, 1, 10, 100]}, cv=wk, scoring="roc_auc", n_jobs=-1)
+siatka_reg_log = GridSearchCV(reg_log, {"model__C": [0.001, 0.01, 0.1, 1, 10, 100]}, cv=wk, scoring="roc_auc",
+                              n_jobs=-1)
 siatka_reg_log.fit(X_train, y_train)
 print("Regresja logistyczna: ", siatka_reg_log.best_params_, siatka_reg_log.best_score_)
 
 # Drzewo decyzyjne
 drzewo_dec = DecisionTreeClassifier(class_weight="balanced", random_state=42)
-siatka_drzewo_dec = GridSearchCV(drzewo_dec, {"max_depth": [4, 6, 8, 10, 12, 15], "min_samples_leaf": [10, 25, 50, 100]},
+siatka_drzewo_dec = GridSearchCV(drzewo_dec,
+                                 {"max_depth": [4, 6, 8, 10, 12, 15], "min_samples_leaf": [10, 25, 50, 100]},
                                  cv=wk, scoring="roc_auc", n_jobs=-1)
 siatka_drzewo_dec.fit(X_train, y_train)
 print("Drzewo decyzyjne: ", siatka_drzewo_dec.best_params_, siatka_drzewo_dec.best_score_)
@@ -194,7 +198,7 @@ siatka_las_losowy.fit(X_train, y_train)
 print("Las losowy: ", siatka_las_losowy.best_params_, siatka_las_losowy.best_score_)
 
 # SVM
-svm = Pipeline([("scaler", StandardScaler()), ("model", SVC(class_weight="balanced")),])
+svm = Pipeline([("scaler", StandardScaler()), ("model", SVC(class_weight="balanced")), ])
 siatka_svm = GridSearchCV(svm, [{"model__kernel": ["linear"], "model__C": [0.01, 0.1, 1]},
                                 {"model__kernel": ["rbf"], "model__C": [0.01, 0.1, 1],
                                  "model__gamma": [0.0001, 0.001, 0.1, "scale"]}],
@@ -202,16 +206,16 @@ siatka_svm = GridSearchCV(svm, [{"model__kernel": ["linear"], "model__C": [0.01,
 siatka_svm.fit(X_train, y_train)
 print("SVM: ", siatka_svm.best_params_, siatka_svm.best_score_)
 
-
-# Analiza uzyskanych wyników - ocena jakoścu klasyfikacji
+# Analiza uzyskanych wyników - ocena jakości klasyfikacji
 
 # Funkcje pomocnicze
 MIARY = ["dokladnosc", "czulosc", "specyficznosc", "AUC"]
 ETYKIETY = ["Dokładność", "Czułość", "Specyficzność", "AUC"]
 
+
 def oblicz_miary(model, x_, y_):
     y_ocena = model.predict_proba(x_)[:, 1] if hasattr(model, "predict_proba") else model.decision_function(x_)
-    tn, fp, fn, tp = confusion_matrix(y_, model.predict(x_), labels=[0,1]).ravel()
+    tn, fp, fn, tp = confusion_matrix(y_, model.predict(x_), labels=[0, 1]).ravel()
     return {
         "dokladnosc": (tp + tn) / (tn + fp + fn + tp),
         "czulosc": tp / (tp + fn),
@@ -219,17 +223,20 @@ def oblicz_miary(model, x_, y_):
         "AUC": roc_auc_score(y_, y_ocena)
     }
 
+
 def macierze_pomylek(model, tytul):
     fig, osie = plt.subplots(1, 2, figsize=(9, 3.5))
-    for os_, (nazwa, X_, y_) in zip(osie, [("uczący", X_train, y_train), ("testowy", X_test, y_test)]):
+    for os_, (nazwa, X_, y_) in zip(osie,
+                                    [("uczący", X_train, y_train), ("testowy", X_test, y_test)]):
         sns.heatmap(confusion_matrix(y_, model.predict(X_)), annot=True, fmt="d", cmap="Blues", ax=os_,
-            xticklabels=["został", "odszedł"], yticklabels=["został", "odszedł"])
+                    xticklabels=["został", "odszedł"], yticklabels=["został", "odszedł"])
         os_.set_title(f"Zbiór {nazwa}")
         os_.set_xlabel("Przewidywana klasa")
         os_.set_ylabel("Rzeczywista klasa")
     fig.suptitle(tytul)
     plt.tight_layout()
     plt.show()
+
 
 # Modele z najlepszymi hiperparametrami
 modele = {
@@ -239,7 +246,8 @@ modele = {
     "SVM": siatka_svm.best_estimator_
 }
 
-miary_cv = {"dokladnosc": "accuracy", "czulosc": "recall", "specyficznosc": make_scorer(recall_score, pos_label=0), "AUC": "roc_auc"}
+miary_cv = {"dokladnosc": "accuracy", "czulosc": "recall", "specyficznosc": make_scorer(recall_score, pos_label=0),
+            "AUC": "roc_auc"}
 
 # Dla każdego modelu: miary na zbiorze uczącym i testowym, macierze pomyłek i 5-krotna walidacja krzyżowa
 wiersze_test, wiersze_cv = {}, {}
@@ -254,9 +262,12 @@ for nazwa, model in modele.items():
     cv = cross_validate(model, X_train, y_train, cv=wk, scoring=miary_cv, n_jobs=-1)
     wiersze_cv[nazwa] = {m: cv[f"test_{m}"].mean() for m in MIARY}
 
-# W zbiorze testowym jest 374 klientów, którzy odeszli i 1045, którzy zostali
+# Wyniki walidacji krzyżowej pochodzą z tych samych podziałów, na których dobierano hiperparametry, więc mogą być nieco
+# zawyżone. Niezależną oceną jest zbiór testowy, a wyniki na nim są zgodne z walidacją krzyżową.
 
-# Regresja logistyczna: na zbiorze testowym dokładność 0,74, czułość 0,775, specyficznośc 0,728 i AUC 0,837
+# W zbiorze testowym jest 374 klientów, którzy odeszli i 1035, którzy zostali
+
+# Regresja logistyczna: na zbiorze testowym dokładność 0,74, czułość 0,775, specyficzność 0,728 i AUC 0,837
 # Model nie wykrywa 84 z 374 odejść (22,5%), a 282 z 1035 klientów, którzy zostali (27,2%), błędnie wskazuje jako zagrożonych odejściem
 # Wyniki na zbiorze uczącym są tylko nieznacznie wyższe, więc model nie jest przeuczony
 
@@ -265,7 +276,7 @@ for nazwa, model in modele.items():
 # Różnica między zbiorem uczącym i testowym jest największa w czułości (0,831 vs 0,797) i AUC (0,865 vs 0,835), ale nadal niewielka
 
 # Las losowy: dokładność 0,760, czułość 0,797, specyficzność 0,747 i AUC 0,843
-# Pomija 76 odejść (20,3%) i daje najmniej fałszywych alarmow (262, czyli 25,3%)
+# Pomija 76 odejść (20,3%) i daje najmniej fałszywych alarmów (262, czyli 25,3%)
 # Różnica AUC między zbiorem uczącym i testowym wynosi 0,029, więc przeuczenie jest niewielkie
 
 # SVM: dokładność 0,702, czułość 0,821, specyficzność 0,659 i AUC 0,835
@@ -287,19 +298,24 @@ print(porownanie_test.round(3).to_string())
 print("\nŚrednia z 5-krotnej walidacji krzyżowej (zbiór uczący):")
 print(porownanie_cv.round(3).to_string())
 
-# Wszystkie modele mają AUC ok. 0,83–0,85, zarówno na zbiorze testowym, jak i w walidacji krzyżowej, więc dobrze odróżniają klientów, którzy odejdą, od tych, którzy zostaną
-# Dokładność (0,70–0,75) jest zbliżona do dokładności modelu, który zawsze przewiduje „został” (0,735), ale taki model miałby czułość równą 0, a modele wykrywają ok. 78–82% odejść
+# Wszystkie modele mają AUC ok. 0,83–0,85, zarówno na zbiorze testowym, jak i w walidacji krzyżowej, więc dobrze
+# odróżniają klientów, którzy odejdą, od tych, którzy zostaną
+# Dokładność (0,70–0,75) jest zbliżona do dokładności modelu, który zawsze przewiduje „został” (0,735),
+# ale taki model miałby czułość równą 0, a modele wykrywają ok. 78–82% odejść
 # Pokazuje to, że przy niezbalansowanych danych sama dokładność nie wystarcza do oceny modelu
 
 # Wyniki na zbiorze testowym i w walidacji krzyżowej są spójne
 # Las losowy ma najwyższe AUC w obu przypadkach (0,843 i 0,848)
-# Regresja logistyczna w walidacji krzyżowej wypada niewiele słabiej niż las losowy (AUC 0,845 vs 0,848, dokładność 0,748 vs 0,753)
+# Regresja logistyczna w walidacji krzyżowej wypada niewiele słabiej niż las losowy (AUC 0,845 vs 0,848,
+# dokładność 0,748 vs 0,753)
 # Drzewo decyzyjne nieco słabiej (AUC 0,833, specyficzność 0,712)
-# SVM ma najwyższą czułość (0,835 w walidacji krzyżowej), ale wyraźnie najniższą specyficzność (0,659) i dokładność (0,706)
+# SVM ma najwyższą czułość (0,835 w walidacji krzyżowej), ale wyraźnie najniższą specyficzność (0,659)
+# i dokładność (0,706)
 
 
 fig, osie = plt.subplots(1, 2, figsize=(15, 4.5), sharey=True)
-for os_, (tytul, df) in zip(osie, [("Zbiór testowy", porownanie_test), ("Walidacja krzyżowa (5 części)", porownanie_cv)]):
+for os_, (tytul, df) in zip(osie,
+                            [("Zbiór testowy", porownanie_test), ("Walidacja krzyżowa (5 części)", porownanie_cv)]):
     df[MIARY].set_axis(ETYKIETY, axis=1).plot(kind="bar", ax=os_, rot=0)
     os_.set_title(tytul)
     os_.set_ylim(0, 1.15)
@@ -319,14 +335,169 @@ plt.show()
 
 # Krzywe ROC pokazują czułość i odsetek fałszywych alarmów (1 - specyficzność) przy wszystkich możliwych progach odcięcia
 # Krzywe wszystkich modeli niemal się pokrywają i leżą wyraźnie powyżej przekątnej
-# Potwierdza to że modele mają bardzo podobną zdolność rozróżniania klas, a różnią się głównie położeniem progu odcięcia
+# Potwierdza to, że modele mają bardzo podobną zdolność rozróżniania klas, a różnią się głównie położeniem progu odcięcia
 
 # Podsumowanie porównania modeli:
-# Las losowy ma najlepsze wyniki: najwyższe AUC i balanced accuracy zarówno na zbiorze testowym, jak i w walidacji krzyżowej, przy czułosci ok. 0,80 i specyficzności ok. 0,74-0,75.
+# Las losowy ma najlepsze wyniki: najwyższe AUC i balanced accuracy zarówno na zbiorze testowym, jak i w walidacji
+# krzyżowej, przy czułości ok. 0,80 i specyficzności ok. 0,74-0,75.
 # Regresja logistyczna osiąga prawie takie same wyniki w walidacji krzyżowej
-# Drzewo decyzyjne wypada dobrze na zbiorze testowym, ale w walidacji krzyżowej nieco słabiej niż las losowy i regresja logistyczna
-# SVM wykrywa najwięcej odejść, ake kosztem największej liczby fałszywych alarmów
+# Drzewo decyzyjne wypada dobrze na zbiorze testowym, ale w walidacji krzyżowej nieco słabiej niż las losowy
+# i regresja logistyczna
+# SVM wykrywa najwięcej odejść, ale kosztem największej liczby fałszywych alarmów
 
 # Różnice między modelami są niewielkie, więc wybór zależy od celu
-# Jako model końcowy można wybrac las losowy
-# Gdyby priorytetem było wykrycie jak największej liczby odchodzących klientów, można rozwazyć SVM
+# Jako model końcowy można wybrać las losowy
+# Gdyby priorytetem było wykrycie jak największej liczby odchodzących klientów, można rozważyć SVM
+
+# Analiza interpretowalności
+
+# Wykorzystanie pakietu dalex;
+# profile ceteris-paribus - wpływ zmiany jednej zmiennej na predykcję dla jednego klienta (predict_profile)
+# wykresy częściowej zależności - średni wpływ jednej zmiennej dla wielu klientów (model_profile)
+# udział każdej zmiennej w predykcji dla jednego klienta (predict_parts)
+# ważność zmiennych (model_parts)
+
+warnings.filterwarnings("ignore", category=FutureWarning)
+pd.set_option("display.max_columns", 10)
+
+os.makedirs("wykresy", exist_ok=True)
+
+
+def zapisz_wykres(fig, nazwa):
+    sciezka = os.path.join("wykresy", nazwa)
+    fig.write_html(sciezka + ".html")
+    try:
+        fig.write_image(sciezka + ".png", scale=2)
+    except Exception as blad:
+        print(f"Nie udało się zapisać {nazwa}.png ({blad}). Zapisano tylko wersję HTML.")
+    fig.show()
+
+
+model_las = siatka_las_losowy.best_estimator_
+
+# do zbudowania probki wybrana została losowa próba 1000 klientów ze zbioru uczącego, aby przyspieszyć obliczenia
+probka = X_train.sample(1000, random_state=42)
+explainer_las = dx.Explainer(model_las, probka, y_train.loc[probka.index], label="Las losowy")
+
+# Ważność zmiennych dla całego modelu
+# Grupowanie zmiennych binarnych, celem oceny ważności całej zmiennej
+grupy_zmiennych = {
+    "Contract": [k for k in X_test.columns if k.startswith("Contract_")],
+    "InternetService": [k for k in X_test.columns if k.startswith("InternetService_")],
+    "PaymentMethod": [k for k in X_test.columns if k.startswith("PaymentMethod_")],
+}
+for kolumna in X_test.columns:
+    if not any(kolumna in kolumny for kolumny in grupy_zmiennych.values()):
+        grupy_zmiennych[kolumna] = [kolumna]
+
+rng = np.random.default_rng(42)
+auc_bazowe = roc_auc_score(y_test, model_las.predict_proba(X_test)[:, 1])
+
+spadki = {}
+for grupa, kolumny in grupy_zmiennych.items():
+    wyniki_grupy = []
+    for powtorzenie in range(10):
+        X_przestawione = X_test.copy()
+        kolejnosc = rng.permutation(len(X_test))
+        X_przestawione[kolumny] = X_test[kolumny].values[kolejnosc]
+        auc = roc_auc_score(y_test, model_las.predict_proba(X_przestawione)[:, 1])
+        wyniki_grupy.append(auc_bazowe - auc)
+    spadki[grupa] = wyniki_grupy
+
+waznosc = pd.DataFrame({"spadek_AUC": {g: np.mean(s) for g, s in spadki.items()},
+                        "odchylenie": {g: np.std(s) for g, s in spadki.items()}}).sort_values("spadek_AUC")
+print(f"AUC na zbiorze testowym: {auc_bazowe:.3f}")
+print(waznosc.sort_values("spadek_AUC", ascending=False).round(4).head(12))
+
+najwazniejsze = waznosc.tail(12)
+plt.figure(figsize=(8, 5))
+plt.barh(najwazniejsze.index, najwazniejsze["spadek_AUC"], xerr=najwazniejsze["odchylenie"], color="tab:blue")
+plt.xlabel("Spadek AUC po losowym przestawieniu zmiennej")
+plt.title("Las losowy – ważność zmiennych (zbiór testowy)")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "waznosc_zmiennych.png"), dpi=150)
+plt.show()
+
+# Wybór trzech klientów do analizy:
+#   1) klient, który odszedł, a model ocenił to jako najbardziej prawdopodobne,
+#   2) klient, który został, a model ocenił odejście jako najmniej prawdopodobne,
+#   3) klient, który odszedł, choć model ocenił to jako mało prawdopodobne (pomyłka modelu).
+prawdopodobienstwa = pd.DataFrame({"p_odejscia": model_las.predict_proba(X_test)[:, 1],
+                                   "Churn": y_test}, index=X_test.index)
+odeszli = prawdopodobienstwa[prawdopodobienstwa["Churn"] == 1]
+zostali = prawdopodobienstwa[prawdopodobienstwa["Churn"] == 0]
+
+id_odszedl = odeszli["p_odejscia"].idxmax()
+id_zostal = zostali["p_odejscia"].idxmin()
+id_pomylka = odeszli["p_odejscia"].idxmin()
+
+klient_odszedl = X_test.loc[[id_odszedl]]
+klient_zostal = X_test.loc[[id_zostal]]
+klient_pomylka = X_test.loc[[id_pomylka]]
+
+opis_klientow = pd.concat([klient_odszedl, klient_zostal, klient_pomylka]).T
+opis_klientow.columns = ["odszedł (trafnie)", "został (trafnie)", "odszedł (pomyłka)"]
+print(opis_klientow)
+print(prawdopodobienstwa.loc[[id_odszedl, id_zostal, id_pomylka]].round(3))
+
+klienci = [("odszedł (trafnie)", "odszedl", klient_odszedl),
+           ("został (trafnie)", "zostal", klient_zostal),
+           ("odszedł (pomyłka)", "pomylka", klient_pomylka)]
+
+# Profile ceteris-paribus
+zmienne_liczbowe = ["tenure", "MonthlyCharges"]
+zmienne_binarne = ["TechSupport", "OnlineSecurity", "PaperlessBilling", "SeniorCitizen"]
+
+for nazwa, skrot, klient in klienci:
+    pcp = explainer_las.predict_profile(new_observation=klient, variables=zmienne_liczbowe + zmienne_binarne)
+    zapisz_wykres(pcp.plot(variables=zmienne_liczbowe, show=False, title=f"Profile ceteris-paribus – klient: {nazwa}"),
+                  f"cp_liczbowe_{skrot}")
+    zapisz_wykres(pcp.plot(variables=zmienne_binarne, variable_type="categorical", show=False,
+                           title=f"Profile ceteris-paribus – klient: {nazwa}"),
+                  f"cp_binarne_{skrot}")
+# Do obliczeń nie są wykorzystywane zmienne binarne
+
+# Wykresy częściowej zależności
+pdp = explainer_las.model_profile(variables=zmienne_liczbowe, N=300, random_state=42)
+zapisz_wykres(pdp.plot(show=False, title="Wykresy częściowej zależności"), "pdp")
+zapisz_wykres(pdp.plot(geom="profiles", show=False, title="Profile CP i PDP"), "pdp_profile")
+
+# Grupy: klienci z umową miesięczną i pozostali
+pdp_umowa = explainer_las.model_profile(variables=zmienne_liczbowe, groups="Contract_Month-to-month", N=300,
+                                        random_state=42)
+zapisz_wykres(
+    pdp_umowa.plot(geom="profiles", show=False, title="PDP w podziale na rodzaj umowy (1 = umowa miesięczna)"),
+    "pdp_umowa")
+
+# Rodzaj internetu: światłowód i pozostali
+pdp_internet = explainer_las.model_profile(variables=zmienne_liczbowe, groups="InternetService_Fiber optic",
+                                           N=300, random_state=42)
+zapisz_wykres(
+    pdp_internet.plot(geom="profiles", show=False, title="PDP w podziale na rodzaj internetu (1 = światłowód)"),
+    "pdp_internet")
+
+# Zmienne binarne
+pdp_binarne = explainer_las.model_profile(variables=zmienne_binarne, variable_type="categorical", N=300,
+                                          random_state=42)
+zapisz_wykres(pdp_binarne.plot(show=False, title="Wykresy częściowej zależności – zmienne binarne"),
+              "pdp_binarne")
+
+# Wartości SHAP
+# Wykresy BD
+
+pozostale = [k for k in X_train.columns if k not in ["tenure", "Contract_Month-to-month", "MonthlyCharges"]]
+kolejnosc_1 = ["tenure", "Contract_Month-to-month", "MonthlyCharges"] + pozostale
+kolejnosc_2 = ["MonthlyCharges", "Contract_Month-to-month", "tenure"] + pozostale
+
+bd1 = explainer_las.predict_parts(new_observation=klient_odszedl, type="break_down", order=kolejnosc_1)
+zapisz_wykres(bd1.plot(max_vars=8, show=False, title="Break-down – kolejność: tenure, umowa, opłata"),
+              "break_down_1")
+bd2 = explainer_las.predict_parts(new_observation=klient_odszedl, type="break_down", order=kolejnosc_2)
+zapisz_wykres(bd2.plot(max_vars=8, show=False, title="Break-down – kolejność: opłata, umowa, tenure"),
+              "break_down_2")
+
+# Wartości SHAP
+for nazwa, skrot, klient in klienci:
+    shap = explainer_las.predict_parts(new_observation=klient, type="shap", B=25, random_state=42)
+    zapisz_wykres(shap.plot(max_vars=10, show=False, title=f"Wartości SHAP – klient: {nazwa}"),
+                  f"shap_{skrot}")
