@@ -14,7 +14,13 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.svm import SVC
 from sklearn.metrics import confusion_matrix, recall_score, roc_auc_score, make_scorer, RocCurveDisplay
 
+
+# Tworzenie folderu "wykresy"
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+os.makedirs("wykresy", exist_ok=True)
+
 data = pd.read_csv("Telco.csv")
+
 
 # Podstawowe informacje na temat danych
 print(data.head())
@@ -31,12 +37,147 @@ data.info()
 # Funkcja describe() pokazuje tylko trzy zmienne, ponieważ TotalCharges została wczytana jako tekst (typ object),
 # mimo że zawiera kwoty. Wskazuje to na nieliczbowe wartości w tej kolumnie.
 
+# Sprawdzenie duplikatów
+print("Powtórzone identyfikatory klientów:", data["customerID"].duplicated().sum())
+print("Powtórzone wiersze (bez customerID):", data.drop(columns="customerID").duplicated().sum())
+# Identyfikatory klientów się nie powtarzają. 22 wiersze mają identyczne wartości wszystkich cech, ale są to różni
+# klienci z takim samym pakietem usług (najczęściej nowi klienci ze stażem 1 miesiąca i umową miesięczną),
+# a nie błędy danych, dlatego nie są usuwane.
+
 # Pracujemy na kopii danych, aby móc w razie potrzeby wrócić do oryginału.
 
 dane = data.copy()
 dane = dane.drop(columns="customerID")
 
 dane["TotalCharges"] = pd.to_numeric(dane["TotalCharges"], errors="coerce")
+
+
+# Podstawowe statystyki opisowe
+# Statystyki liczone są przed uzupełnieniem braków, więc TotalCharges ma 7032 obserwacje (11 braków jest pomijanych).
+kolumny_liczbowe = ["tenure", "MonthlyCharges", "TotalCharges"]
+print(dane[kolumny_liczbowe].describe().round(2))
+print("Udział seniorów:", round(dane["SeniorCitizen"].mean(), 3))
+
+fig, osie = plt.subplots(1, 3, figsize=(15, 4))
+for os_, kolumna in zip(osie, kolumny_liczbowe):
+    dane[kolumna].hist(ax=os_, bins=30)
+    os_.set_title(kolumna)
+    os_.set_ylabel("Liczba klientów")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "histogramy.png"), dpi=150)
+plt.show()
+
+kolumny_kategoryczne = [k for k in dane.columns if k not in kolumny_liczbowe + ["Churn"]]
+for kolumna in kolumny_kategoryczne:
+    print(dane[kolumna].value_counts(), "\n")
+
+# Staż klientów (tenure) wynosi od 0 do 72 miesięcy, średnio 32,4 (mediana 29). Rozkład ma dwa skupienia:
+# dużo jest nowych klientów (1481 ze stażem do 6 miesięcy) i klientów długoletnich (2239 ze stażem powyżej 4 lat).
+# Opłata miesięczna (MonthlyCharges) wynosi od 18,25 do 118,75, średnio 64,76. Wyraźny szczyt w okolicy 20 to
+# klienci bez internetu (1526 osób, mediana opłaty 20,15), którzy płacą tylko za telefon.
+# TotalCharges ma rozkład prawostronnie skośny (średnia 2283,30, mediana 1397,48), bo większość klientów zapłaciła
+# stosunkowo niewiele, a nieliczni z długim stażem i wysoką opłatą bardzo dużo.
+# Seniorzy stanowią 16,2% klientów. Wartości wszystkich zmiennych mieszczą się w realnych zakresach.
+# W zmiennych kategorycznych nie ma bardzo rzadkich kategorii: najmniej liczna („No phone service” w MultipleLines)
+# obejmuje 682 klientów (9,7%).
+
+# Ocena zbalansowania zbioru danych
+print(dane["Churn"].value_counts())
+print(dane["Churn"].value_counts(normalize=True).round(3))
+
+plt.figure(figsize=(6, 4))
+dane["Churn"].value_counts().plot(kind="bar", rot=0)
+plt.title("Liczba klientów według Churn")
+plt.xlabel("Churn")
+plt.ylabel("Liczba klientów")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "zbalansowanie.png"), dpi=150)
+plt.show()
+
+# Z usług zrezygnowało 1869 klientów (26,5%), a pozostało 5174 (73,5%). Zbiór jest niezbalansowany: na jednego
+# klienta, który zrezygnował, przypada prawie trzech, którzy zostali. Ma to trzy konsekwencje dla dalszej analizy:
+# - przy podziale na zbiór uczący i testowy trzeba zachować proporcje klas (stratify),
+# - przy ocenie modeli sama dokładność jest myląca, bo model przewidujący zawsze „No” miałby ok. 73,5% dokładności,
+#   nie wykrywając żadnej rezygnacji; trzeba uwzględnić czułość, specyficzność i AUC,
+# - w modelach warto zwiększyć wagę klasy mniejszościowej (class_weight="balanced").
+# Niezbalansowanie jest umiarkowane, więc nie stosujemy metod sztucznego równoważenia klas (np. SMOTE).
+
+# Wpływ zmiennych liczbowych na Churn
+# Wykresy pudełkowe w podziale na Churn znajdują się w części dotyczącej wartości odstających.
+print(dane.groupby("Churn")[kolumny_liczbowe].median())
+
+rezygnacja = (dane["Churn"] == "Yes").astype(int)
+
+przedzialy_stazu = pd.cut(dane["tenure"], bins=[-1, 6, 12, 24, 48, 72],
+                          labels=["0–6", "7–12", "13–24", "25–48", "49–72"])
+odsetek_staz = rezygnacja.groupby(przedzialy_stazu, observed=True).mean() * 100
+print(odsetek_staz.round(1))
+
+plt.figure(figsize=(7, 4))
+odsetek_staz.plot(kind="bar", rot=0)
+plt.axhline(rezygnacja.mean() * 100, color="grey", linestyle="--")
+plt.title("Odsetek rezygnacji według stażu klienta")
+plt.xlabel("Staż (miesiące)")
+plt.ylabel("Odsetek rezygnacji (%)")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "rezygnacje_staz.png"), dpi=150)
+plt.show()
+
+# Klienci, którzy zrezygnowali, mają znacznie krótszy staż (mediana 10 miesięcy wobec 38 u tych, którzy zostali)
+# i wyższe opłaty miesięczne (mediana 79,65 wobec 64,43). Ich łączna zapłacona kwota jest niższa
+# (mediana 703,55 wobec 1683,60), co wynika z krótszego stażu.
+# Odsetek rezygnacji wyraźnie maleje wraz ze stażem: wśród klientów ze stażem do 6 miesięcy rezygnuje 52,9%,
+# przy stażu 7–12 miesięcy 35,9%, 13–24 miesiące 28,7%, 25–48 miesięcy 20,4%, a powyżej 4 lat tylko 9,5%.
+# Najczęściej rezygnują więc nowi klienci płacący wysokie opłaty miesięczne.
+
+# Wpływ zmiennych kategorycznych na Churn
+for kolumna in kolumny_kategoryczne:
+    print((rezygnacja.groupby(dane[kolumna]).mean() * 100).round(1), "\n")
+
+fig, osie = plt.subplots(4, 4, figsize=(18, 14))
+for os_, kolumna in zip(osie.ravel(), kolumny_kategoryczne):
+    (rezygnacja.groupby(dane[kolumna]).mean() * 100).plot(kind="bar", ax=os_)
+    os_.axhline(rezygnacja.mean() * 100, color="grey", linestyle="--")
+    os_.set_title(kolumna)
+    os_.set_xlabel("")
+    os_.set_ylabel("Odsetek rezygnacji (%)")
+    os_.tick_params(axis="x", rotation=30)
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "rezygnacje_kategorie.png"), dpi=150)
+plt.show()
+
+# Przerywana linia na wykresach oznacza średni odsetek rezygnacji w całym zbiorze (26,5%).
+# Zmienne silnie związane z rezygnacją:
+# - Contract: przy umowie miesięcznej rezygnuje 42,7% klientów, przy rocznej 11,3%, a przy dwuletniej tylko 2,8%.
+#   To najwyraźniejsza zależność w danych.
+# - InternetService: najczęściej rezygnują klienci ze światłowodem (41,9%), rzadziej z DSL (19,0%), a najrzadziej bez internetu (7,4%).
+# - PaymentMethod: przy płatności czekiem elektronicznym rezygnuje 45,3% klientów, przy pozostałych metodach 15–19%.
+# - OnlineSecurity i TechSupport: wśród klientów z internetem bez tych usług rezygnuje ok. 42%, a z nimi ok. 15%.
+#   Podobnie, choć słabiej, dla OnlineBackup i DeviceProtection (ok. 39–40% wobec 22%).
+# - SeniorCitizen: seniorzy rezygnują częściej (41,7% wobec 23,6%).
+# - Partner i Dependents: klienci bez partnera (33,0%) i bez osób na utrzymaniu (31,3%) rezygnują częściej niż ci, którzy je mają (19,7% i 15,5%).
+# - PaperlessBilling: przy fakturach elektronicznych rezygnuje 33,6% klientów, przy papierowych 16,3%.
+# Zmienne słabo związane z rezygnacją:
+# - gender (26,9% kobiety, 26,2% mężczyźni) i PhoneService (24,9% i 26,7%) praktycznie nie różnicują klientów,
+# - MultipleLines, StreamingTV i StreamingMovies dają różnice rzędu kilku punktów procentowych.
+# Kategoria „No internet service” ma w każdej usłudze internetowej ten sam odsetek rezygnacji (7,4%), bo dotyczy
+# tych samych klientów (bez internetu). Informacja ta jest więc już zawarta w zmiennej InternetService.
+
+# Zależności między zmiennymi objaśniającymi
+# Korelacje zmiennych liczbowych policzone są w części dotyczącej usunięcia TotalCharges.
+print(dane.groupby("Contract")["tenure"].median())
+print(dane.groupby("InternetService")["MonthlyCharges"].median())
+print(pd.crosstab(dane["Contract"], dane["PaymentMethod"], normalize="index").round(3).to_string())
+
+# Czynniki związane z rezygnacją są powiązane ze sobą:
+# - klienci z umową miesięczną mają znacznie krótszy staż (mediana 12 miesięcy) niż z umową roczną (44) i dwuletnią (64),
+# - klienci ze światłowodem płacą znacznie więcej (mediana 91,68) niż z DSL (56,15) i bez internetu (20,15),
+# - czekiem elektronicznym płaci prawie połowa klientów z umową miesięczną (47,7%), a wśród klientów z umową dwuletnią tylko 9,9%.
+# Krótki staż, umowa miesięczna, płatność czekiem elektronicznym i drogi światłowód często występują więc razem.
+# Nie każda zależność opisana wyżej musi oznaczać osobny wpływ na rezygnację. Ocenią to dopiero modele, które
+# uwzględniają wszystkie zmienne jednocześnie, oraz analiza ich interpretowalności.
+
+
 # Po zamianie TotalCharges na typ liczbowy pojawiło się 11 braków danych.
 # W pliku były to puste wartości (spacje), więc isna() nie wykrywało ich na początku
 braki = dane.isna().sum()
@@ -62,6 +203,7 @@ for os_, kolumna in zip(osie, kolumny_liczbowe):
     os_.set_title(kolumna)
 plt.suptitle("")
 plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "boxploty_churn.png"), dpi=150)
 plt.show()
 
 for kolumna in ["tenure", "TotalCharges"]:
@@ -83,8 +225,7 @@ print(odstajacy["Contract"].value_counts())
 
 # Na wykresach pudełkowych w podziale na grupy widoczne są punkty odstające wśród klientów, którzy odeszli:
 # 23 dla tenure (górna granica 69,5 miesiąca) i 109 dla TotalCharges (górna granica 5626,5). Wynikają one z tego,
-# że w tej grupie większość klientów odchodzi w pierwszych miesiącach (Q1 = 2, Q3 = 29),
-# więc długi staż jest w niej nietypowy.
+# że w tej grupie większość klientów odchodzi w pierwszych miesiącach (Q1 = 2, Q3 = 29), więc długi staż jest w niej nietypowy.
 
 # W grupie klientów, którzy zostali, nie ma wartości odstających.
 
@@ -98,14 +239,14 @@ for kolumna in kolumny_liczbowe:
     liczba = ((dane[kolumna] < q1 - 1.5 * iqr) | (dane[kolumna] > q3 + 1.5 * iqr)).sum()
     print(f"{kolumna}: {liczba} wartości odstających")
 
-# W całym zbiorze, według reguły 1,5·IQR, nie ma wartości odstających w żadnej zmiennej liczbowej.
+# W całym zbiorze, według reguły 1,5 IQR, nie ma wartości odstających w żadnej zmiennej liczbowej.
 # Punkty widoczne na wykresach są odstające tylko w obrębie jednej grupy.
 # Nie usuwamy żadnych obserwacji: są to rzeczywiste przypadki klientów, którzy odeszli mimo długiego stażu,
 # a model powinien się na nich uczyć.
 
 print(dane[kolumny_liczbowe].corr().round(3))
 # Zmienna TotalCharges jest silnie skorelowana z tenure (0,826) i MonthlyCharges (0,651).
-# Jej korelacja z iloczynem tenure · MonthlyCharges wynosi 0,9996,
+# Jej korelacja z iloczynem tenure x MonthlyCharges wynosi 0,9996,
 # czyli łączna kwota jest praktycznie równa stażowi pomnożonemu przez opłatę miesięczną.
 print("Korelacja TotalCharges z tenure*MonthlyCharges:",
       np.corrcoef(dane["tenure"] * dane["MonthlyCharges"], dane["TotalCharges"])[0, 1].round(4))
@@ -224,7 +365,7 @@ def oblicz_miary(model, x_, y_):
     }
 
 
-def macierze_pomylek(model, tytul):
+def macierze_pomylek(model, tytul, plik):
     fig, osie = plt.subplots(1, 2, figsize=(9, 3.5))
     for os_, (nazwa, X_, y_) in zip(osie,
                                     [("uczący", X_train, y_train), ("testowy", X_test, y_test)]):
@@ -235,6 +376,7 @@ def macierze_pomylek(model, tytul):
         os_.set_ylabel("Rzeczywista klasa")
     fig.suptitle(tytul)
     plt.tight_layout()
+    plt.savefig(os.path.join("wykresy", f"macierze_{plik}.png"), dpi=150)
     plt.show()
 
 
@@ -246,6 +388,9 @@ modele = {
     "SVM": siatka_svm.best_estimator_
 }
 
+# Krótkie nazwy modeli do nazw plików z wykresami
+skroty = {"Regresja logistyczna": "reg_log", "Drzewo decyzyjne": "drzewo", "Las losowy": "las", "SVM": "svm"}
+
 miary_cv = {"dokladnosc": "accuracy", "czulosc": "recall", "specyficznosc": make_scorer(recall_score, pos_label=0),
             "AUC": "roc_auc"}
 
@@ -256,7 +401,7 @@ for nazwa, model in modele.items():
                            "testowy": oblicz_miary(model, X_test, y_test)}).T
     print(f"\n{nazwa}")
     print(wyniki.round(3))
-    macierze_pomylek(model, nazwa)
+    macierze_pomylek(model, nazwa, skroty[nazwa])
 
     wiersze_test[nazwa] = wyniki.loc["testowy"]
     cv = cross_validate(model, X_train, y_train, cv=wk, scoring=miary_cv, n_jobs=-1)
@@ -300,7 +445,7 @@ print(porownanie_cv.round(3).to_string())
 
 # Wszystkie modele mają AUC ok. 0,83–0,85, zarówno na zbiorze testowym, jak i w walidacji krzyżowej, więc dobrze
 # odróżniają klientów, którzy odejdą, od tych, którzy zostaną
-# Dokładność (0,70–0,75) jest zbliżona do dokładności modelu, który zawsze przewiduje „został” (0,735),
+# Dokładność (0,70–0,76) jest zbliżona do dokładności modelu, który zawsze przewiduje „został” (0,735),
 # ale taki model miałby czułość równą 0, a modele wykrywają ok. 78–82% odejść
 # Pokazuje to, że przy niezbalansowanych danych sama dokładność nie wystarcza do oceny modelu
 
@@ -322,6 +467,7 @@ for os_, (tytul, df) in zip(osie,
     os_.legend(loc="upper center", ncol=4)
     os_.grid(axis="y", alpha=0.3)
 plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "porownanie_modeli.png"), dpi=150)
 plt.show()
 
 # Krzywe ROC na zbiorze testowym
@@ -329,8 +475,11 @@ fig, ax = plt.subplots(figsize=(7, 6))
 for nazwa, model in modele.items():
     RocCurveDisplay.from_estimator(model, X_test, y_test, ax=ax, name=nazwa)
 ax.plot([0, 1], [0, 1], linestyle="--", color="grey", label="Klasyfikator losowy")
+ax.set_xlabel("1 - specyficzność (odsetek fałszywych alarmów)")
+ax.set_ylabel("Czułość")
 ax.set_title("Krzywe ROC – zbiór testowy")
 ax.legend()
+plt.savefig(os.path.join("wykresy", "krzywe_roc.png"), dpi=150)
 plt.show()
 
 # Krzywe ROC pokazują czułość i odsetek fałszywych alarmów (1 - specyficzność) przy wszystkich możliwych progach odcięcia
@@ -359,8 +508,6 @@ plt.show()
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 pd.set_option("display.max_columns", 10)
-
-os.makedirs("wykresy", exist_ok=True)
 
 
 def zapisz_wykres(fig, nazwa):
