@@ -18,7 +18,7 @@ from sklearn.metrics import confusion_matrix, recall_score, roc_auc_score, make_
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("wykresy", exist_ok=True)
 
-data = pd.read_csv("Telco.csv")
+data = pd.read_csv("dane_Telco_Wacławik_Zientarska.csv")
 
 # Podstawowe informacje na temat danych
 print(data.head())
@@ -26,24 +26,11 @@ print(data.shape)
 print(data.describe())
 data.info()
 
-# Zbiór danych zawiera 7043 obserwacje (klientów) i 21 zmiennych.
-# Zmienna customerID jest identyfikatorem klienta i nie niesie informacji predykcyjnej.
-# Zmienną objaśnianą jest Churn (czy klient odszedł: Yes/No).
-# Wśród zmiennych objaśniających są zmienne liczbowe (tenure, MonthlyCharges, TotalCharges),
-# zmienna binarna zapisana jako 0/1 (SeniorCitizen) oraz zmienne kategoryczne zapisane tekstowo.
-
-# Funkcja describe() pokazuje tylko trzy zmienne, ponieważ TotalCharges została wczytana jako tekst (typ object),
-# mimo że zawiera kwoty. Wskazuje to na nieliczbowe wartości w tej kolumnie.
-
 # Sprawdzenie duplikatów
 print("Powtórzone identyfikatory klientów:", data["customerID"].duplicated().sum())
 print("Powtórzone wiersze (bez customerID):", data.drop(columns="customerID").duplicated().sum())
-# Identyfikatory klientów się nie powtarzają. 22 wiersze mają identyczne wartości wszystkich cech, ale są to różni
-# klienci z takim samym pakietem usług (najczęściej nowi klienci ze stażem 1 miesiąca i umową miesięczną),
-# a nie błędy danych, dlatego nie są usuwane.
 
 # Pracujemy na kopii danych, aby móc w razie potrzeby wrócić do oryginału.
-
 dane = data.copy()
 dane = dane.drop(columns="customerID")
 
@@ -68,15 +55,14 @@ kolumny_kategoryczne = [k for k in dane.columns if k not in kolumny_liczbowe + [
 for kolumna in kolumny_kategoryczne:
     print(dane[kolumna].value_counts(), "\n")
 
-# Staż klientów (tenure) wynosi od 0 do 72 miesięcy, średnio 32,4 (mediana 29). Rozkład ma dwa skupienia:
-# dużo jest nowych klientów (1481 ze stażem do 6 miesięcy) i klientów długoletnich (2239 ze stażem powyżej 4 lat).
-# Opłata miesięczna (MonthlyCharges) wynosi od 18,25 do 118,75, średnio 64,76. Wyraźny szczyt w okolicy 20 to
-# klienci bez internetu (1526 osób, mediana opłaty 20,15), którzy płacą tylko za telefon.
-# TotalCharges ma rozkład prawostronnie skośny (średnia 2283,30, mediana 1397,48), bo większość klientów zapłaciła
-# stosunkowo niewiele, a nieliczni z długim stażem i wysoką opłatą bardzo dużo.
-# Seniorzy stanowią 16,2% klientów. Wartości wszystkich zmiennych mieszczą się w realnych zakresach.
-# W zmiennych kategorycznych nie ma bardzo rzadkich kategorii: najmniej liczna („No phone service” w MultipleLines)
-# obejmuje 682 klientów (9,7%).
+# Liczba nowych klientów (staż do 6 miesięcy) i klientów długoletnich (staż powyżej 4 lat)
+print("Klienci ze stażem do 6 miesięcy:", (dane["tenure"] <= 6).sum())
+print("Klienci ze stażem powyżej 4 lat:", (dane["tenure"] > 48).sum())
+
+# Liczba klientów bez internetu i mediana ich opłaty miesięcznej
+bez_internetu = dane[dane["InternetService"] == "No"]
+print("Klienci bez internetu:", len(bez_internetu))
+print("Mediana opłaty miesięcznej klientów bez internetu:", bez_internetu["MonthlyCharges"].median())
 
 # Ocena zbalansowania zbioru danych
 print(dane["Churn"].value_counts())
@@ -90,14 +76,6 @@ plt.ylabel("Liczba klientów")
 plt.tight_layout()
 plt.savefig(os.path.join("wykresy", "zbalansowanie.png"), dpi=150)
 plt.show()
-
-# Z usług zrezygnowało 1869 klientów (26,5%), a pozostało 5174 (73,5%). Zbiór jest niezbalansowany: na jednego
-# klienta, który zrezygnował, przypada prawie trzech, którzy zostali. Ma to trzy konsekwencje dla dalszej analizy:
-# - przy podziale na zbiór uczący i testowy trzeba zachować proporcje klas (stratify),
-# - przy ocenie modeli sama dokładność jest myląca, bo model przewidujący zawsze „No” miałby ok. 73,5% dokładności,
-#   nie wykrywając żadnej rezygnacji; trzeba uwzględnić czułość, specyficzność i AUC,
-# - w modelach warto zwiększyć wagę klasy mniejszościowej (class_weight="balanced").
-# Niezbalansowanie jest umiarkowane, więc nie stosujemy metod sztucznego równoważenia klas (np. SMOTE).
 
 # Wpływ zmiennych liczbowych na Churn
 # Wykresy pudełkowe w podziale na Churn znajdują się w części dotyczącej wartości odstających.
@@ -120,13 +98,6 @@ plt.tight_layout()
 plt.savefig(os.path.join("wykresy", "rezygnacje_staz.png"), dpi=150)
 plt.show()
 
-# Klienci, którzy zrezygnowali, mają znacznie krótszy staż (mediana 10 miesięcy wobec 38 u tych, którzy zostali)
-# i wyższe opłaty miesięczne (mediana 79,65 wobec 64,43). Ich łączna zapłacona kwota jest niższa
-# (mediana 703,55 wobec 1683,60), co wynika z krótszego stażu.
-# Odsetek rezygnacji wyraźnie maleje wraz ze stażem: wśród klientów ze stażem do 6 miesięcy rezygnuje 52,9%,
-# przy stażu 7–12 miesięcy 35,9%, 13–24 miesiące 28,7%, 25–48 miesięcy 20,4%, a powyżej 4 lat tylko 9,5%.
-# Najczęściej rezygnują więc nowi klienci płacący wysokie opłaty miesięczne.
-
 # Wpływ zmiennych kategorycznych na Churn
 for kolumna in kolumny_kategoryczne:
     print((rezygnacja.groupby(dane[kolumna]).mean() * 100).round(1), "\n")
@@ -143,37 +114,11 @@ plt.tight_layout()
 plt.savefig(os.path.join("wykresy", "rezygnacje_kategorie.png"), dpi=150)
 plt.show()
 
-# Przerywana linia na wykresach oznacza średni odsetek rezygnacji w całym zbiorze (26,5%).
-# Zmienne silnie związane z rezygnacją:
-# - Contract: przy umowie miesięcznej rezygnuje 42,7% klientów, przy rocznej 11,3%, a przy dwuletniej tylko 2,8%.
-#   To najwyraźniejsza zależność w danych.
-# - InternetService: najczęściej rezygnują klienci ze światłowodem (41,9%), rzadziej z DSL (19,0%), a najrzadziej bez internetu (7,4%).
-# - PaymentMethod: przy płatności czekiem elektronicznym rezygnuje 45,3% klientów, przy pozostałych metodach 15–19%.
-# - OnlineSecurity i TechSupport: wśród klientów z internetem bez tych usług rezygnuje ok. 42%, a z nimi ok. 15%.
-#   Podobnie, choć słabiej, dla OnlineBackup i DeviceProtection (ok. 39–40% wobec 22%).
-# - SeniorCitizen: seniorzy rezygnują częściej (41,7% wobec 23,6%).
-# - Partner i Dependents: klienci bez partnera (33,0%) i bez osób na utrzymaniu (31,3%) rezygnują częściej niż ci, którzy je mają (19,7% i 15,5%).
-# - PaperlessBilling: przy fakturach elektronicznych rezygnuje 33,6% klientów, przy papierowych 16,3%.
-# Zmienne słabo związane z rezygnacją:
-# - gender (26,9% kobiety, 26,2% mężczyźni) i PhoneService (24,9% i 26,7%) praktycznie nie różnicują klientów,
-# - MultipleLines, StreamingTV i StreamingMovies dają różnice rzędu kilku punktów procentowych.
-# Kategoria „No internet service” ma w każdej usłudze internetowej ten sam odsetek rezygnacji (7,4%), bo dotyczy
-# tych samych klientów (bez internetu). Informacja ta jest więc już zawarta w zmiennej InternetService.
-
 # Zależności między zmiennymi objaśniającymi
 # Korelacje zmiennych liczbowych policzone są w części dotyczącej usunięcia TotalCharges.
 print(dane.groupby("Contract")["tenure"].median())
 print(dane.groupby("InternetService")["MonthlyCharges"].median())
 print(pd.crosstab(dane["Contract"], dane["PaymentMethod"], normalize="index").round(3).to_string())
-
-# Czynniki związane z rezygnacją są powiązane ze sobą:
-# - klienci z umową miesięczną mają znacznie krótszy staż (mediana 12 miesięcy) niż z umową roczną (44) i dwuletnią (64),
-# - klienci ze światłowodem płacą znacznie więcej (mediana 91,68) niż z DSL (56,15) i bez internetu (20,15),
-# - czekiem elektronicznym płaci prawie połowa klientów z umową miesięczną (47,7%), a wśród klientów z umową dwuletnią tylko 9,9%.
-# Krótki staż, umowa miesięczna, płatność czekiem elektronicznym i drogi światłowód często występują więc razem.
-# Nie każda zależność opisana wyżej musi oznaczać osobny wpływ na rezygnację. Ocenią to dopiero modele, które
-# uwzględniają wszystkie zmienne jednocześnie, oraz analiza ich interpretowalności.
-
 
 # Po zamianie TotalCharges na typ liczbowy pojawiło się 11 braków danych.
 # W pliku były to puste wartości (spacje), więc isna() nie wykrywało ich na początku
@@ -220,49 +165,25 @@ print("Liczba klientów:", len(odstajacy))
 print(odstajacy[["tenure", "MonthlyCharges", "TotalCharges"]].describe().round(1))
 print(odstajacy["Contract"].value_counts())
 
-# Na wykresach pudełkowych w podziale na grupy widoczne są punkty odstające wśród klientów, którzy odeszli:
-# 23 dla tenure (górna granica 69,5 miesiąca) i 109 dla TotalCharges (górna granica 5626,5). Wynikają one z tego,
-# że w tej grupie większość klientów odchodzi w pierwszych miesiącach (Q1 = 2, Q3 = 29), więc długi staż jest w niej nietypowy.
-
-# W grupie klientów, którzy zostali, nie ma wartości odstających.
-
-# 23 klientów odstających pod względem stażu to klienci z bardzo długim stażem (70–72 miesiące),
-# głównie z umowami dwuletnimi (14) i rocznymi (7), płacący wysokie opłaty miesięczne (średnio 96,8).
-# Są to wartości realne, a nie błędy danych.
-
 for kolumna in kolumny_liczbowe:
     q1, q3 = dane[kolumna].quantile([0.25, 0.75])
     iqr = q3 - q1
     liczba = ((dane[kolumna] < q1 - 1.5 * iqr) | (dane[kolumna] > q3 + 1.5 * iqr)).sum()
     print(f"{kolumna}: {liczba} wartości odstających")
 
-# W całym zbiorze, według reguły 1,5 IQR, nie ma wartości odstających w żadnej zmiennej liczbowej.
-# Punkty widoczne na wykresach są odstające tylko w obrębie jednej grupy.
-# Nie usuwamy żadnych obserwacji: są to rzeczywiste przypadki klientów, którzy odeszli mimo długiego stażu,
-# a model powinien się na nich uczyć.
 
 print(dane[kolumny_liczbowe].corr().round(3))
-# Zmienna TotalCharges jest silnie skorelowana z tenure (0,826) i MonthlyCharges (0,651).
-# Jej korelacja z iloczynem tenure x MonthlyCharges wynosi 0,9996,
-# czyli łączna kwota jest praktycznie równa stażowi pomnożonemu przez opłatę miesięczną.
 print("Korelacja TotalCharges z tenure*MonthlyCharges:",
       np.corrcoef(dane["tenure"] * dane["MonthlyCharges"], dane["TotalCharges"])[0, 1].round(4))
 
-# Zmienna nie wnosi więc nowej informacji, a jej pozostawienie mogłoby zaburzyć interpretację modeli
-# (wpływ stażu zostałby rozdzielony między dwie zmienne). Usuwamy TotalCharges ze zbioru używanego do modelowania.
+# Zmienna nie wnosi więc nowej informacji
 dane = dane.drop(columns="TotalCharges")
 
 # Zmienne binarne - encoding
-
 uslugi_internetowe = ["OnlineSecurity", "OnlineBackup", "DeviceProtection",
                       "TechSupport", "StreamingTV", "StreamingMovies"]
 dane[uslugi_internetowe] = dane[uslugi_internetowe].replace("No internet service", "No")
 dane["MultipleLines"] = dane["MultipleLines"].replace("No phone service", "No")
-
-# W zmiennych opisujących usługi internetowe (OnlineSecurity, OnlineBackup, DeviceProtection, TechSupport, StreamingTV,
-# StreamingMovies) kategoria „No internet service” została zamieniona na „No”, a w MultipleLines kategoria
-# „No phone service” na „No”. Informacja o braku internetu lub telefonu jest już zawarta w zmiennych InternetService
-# i PhoneService, więc nie zostaje utracona. Dzięki temu siedem zmiennych stało się zmiennymi binarnymi.
 
 binarne = ["Partner", "Dependents", "PhoneService", "MultipleLines", "PaperlessBilling", "Churn"] + uslugi_internetowe
 for kolumna in binarne:
@@ -275,13 +196,7 @@ print(dane.shape)
 print("Braki:", dane.isna().sum().sum())
 dane.info()
 
-# Zmienne binarne zakodowano jako 0/1, a zmienne kategoryczne o większej liczbie kategorii (InternetService, Contract,
-# PaymentMethod) zamieniono na zmienne zero-jedynkowe. Kodowanie wykonano przed podziałem na zbiór uczący i testowy,
-# ponieważ jest to przekształcenie deterministyczne, które nie wyznacza żadnych parametrów na podstawie danych.
-
-# Przygotowany zbiór zawiera 7043 obserwacje i 26 kolumn: 25 zmiennych objaśniających oraz zmienną Churn.
 # Wszystkie zmienne są liczbowe i nie ma braków danych, więc zbiór jest gotowy do podziału na zbiór uczący i testowy.
-
 X = dane.drop(columns="Churn")
 y = dane["Churn"]
 
@@ -299,10 +214,6 @@ print("\nUdział klas w zbiorze uczącym:")
 print(y_train.value_counts(normalize=True).sort_index())
 print("\nUdział klas w zbiorze testowym:")
 print(y_test.value_counts(normalize=True).sort_index())
-
-# Zbiór uczący zawiera 5634 obserwacje (80%), a testowy 1409 (20%), oba mają 25 zmiennych objaśniających.
-# Dzięki stratyfikacji udział klientów, którzy odeszli, wynosi ok. 26,5% we wszystkich zbiorach, więc zbiór testowy jest reprezentatywny. 
-# Klasy są niezrównoważone (odchodzi co czwarty klient), dlatego przy ocenie modeli oprócz dokładności trzeba uwzględnić czułość.
 
 # Walidacja krzyżowa
 wk = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
@@ -361,7 +272,6 @@ def oblicz_miary(model, x_, y_):
         "AUC": roc_auc_score(y_, y_ocena)
     }
 
-
 def macierze_pomylek(model, tytul, plik):
     fig, osie = plt.subplots(1, 2, figsize=(9, 3.5))
     for os_, (nazwa, X_, y_) in zip(osie,
@@ -375,7 +285,6 @@ def macierze_pomylek(model, tytul, plik):
     plt.tight_layout()
     plt.savefig(os.path.join("wykresy", f"macierze_{plik}.png"), dpi=150)
     plt.show()
-
 
 # Modele z najlepszymi hiperparametrami
 modele = {
@@ -404,31 +313,6 @@ for nazwa, model in modele.items():
     cv = cross_validate(model, X_train, y_train, cv=wk, scoring=miary_cv, n_jobs=-1)
     wiersze_cv[nazwa] = {m: cv[f"test_{m}"].mean() for m in MIARY}
 
-# Wyniki walidacji krzyżowej pochodzą z tych samych podziałów, na których dobierano hiperparametry, więc mogą być nieco
-# zawyżone. Niezależną oceną jest zbiór testowy, a wyniki na nim są zgodne z walidacją krzyżową.
-
-# W zbiorze testowym jest 374 klientów, którzy odeszli i 1035, którzy zostali
-
-# Regresja logistyczna: na zbiorze testowym dokładność 0,74, czułość 0,775, specyficzność 0,728 i AUC 0,837
-# Model nie wykrywa 84 z 374 odejść (22,5%), a 282 z 1035 klientów, którzy zostali (27,2%), błędnie wskazuje jako zagrożonych odejściem
-# Wyniki na zbiorze uczącym są tylko nieznacznie wyższe, więc model nie jest przeuczony
-
-# Drzewo decyzyjne: dokładność 0,751, czułość 0,797, specyficzność 0,734 i AUC 0,835
-# Pomija 76 odejść (20,3%) i daje 275 fałszywych alarmów (26,6%)
-# Różnica między zbiorem uczącym i testowym jest największa w czułości (0,831 vs 0,797) i AUC (0,865 vs 0,835), ale nadal niewielka
-
-# Las losowy: dokładność 0,760, czułość 0,797, specyficzność 0,747 i AUC 0,843
-# Pomija 76 odejść (20,3%) i daje najmniej fałszywych alarmów (262, czyli 25,3%)
-# Różnica AUC między zbiorem uczącym i testowym wynosi 0,029, więc przeuczenie jest niewielkie
-
-# SVM: dokładność 0,702, czułość 0,821, specyficzność 0,659 i AUC 0,835
-# Pomija najmniej odejść (67, czyli 17,9%), ale daje najwięcej fałszywych alarmów (353, czyli 34,1%)
-# Wyniki na obu zbiorach są niemal identyczne
-# Najlepsze jądro to rbf z małym gamma (0,001), czyli granica decyzyjna bliska liniowej
-
-# We wszystkich modelach czułość jest wyższa niż specyficzność
-
-
 # Porównanie modeli
 porownanie_test = pd.DataFrame(wiersze_test).T
 porownanie_cv = pd.DataFrame(wiersze_cv).T
@@ -439,21 +323,6 @@ print("Zbiór testowy:")
 print(porownanie_test.round(3).to_string())
 print("\nŚrednia z 5-krotnej walidacji krzyżowej (zbiór uczący):")
 print(porownanie_cv.round(3).to_string())
-
-# Wszystkie modele mają AUC ok. 0,83–0,85, zarówno na zbiorze testowym, jak i w walidacji krzyżowej, więc dobrze
-# odróżniają klientów, którzy odejdą, od tych, którzy zostaną
-# Dokładność (0,70–0,76) jest zbliżona do dokładności modelu, który zawsze przewiduje „został” (0,735),
-# ale taki model miałby czułość równą 0, a modele wykrywają ok. 78–82% odejść
-# Pokazuje to, że przy niezbalansowanych danych sama dokładność nie wystarcza do oceny modelu
-
-# Wyniki na zbiorze testowym i w walidacji krzyżowej są spójne
-# Las losowy ma najwyższe AUC w obu przypadkach (0,843 i 0,848)
-# Regresja logistyczna w walidacji krzyżowej wypada niewiele słabiej niż las losowy (AUC 0,845 vs 0,848,
-# dokładność 0,748 vs 0,753)
-# Drzewo decyzyjne nieco słabiej (AUC 0,833, specyficzność 0,712)
-# SVM ma najwyższą czułość (0,835 w walidacji krzyżowej), ale wyraźnie najniższą specyficzność (0,659)
-# i dokładność (0,706)
-
 
 fig, osie = plt.subplots(1, 2, figsize=(15, 4.5), sharey=True)
 for os_, (tytul, df) in zip(osie,
@@ -479,29 +348,9 @@ ax.legend()
 plt.savefig(os.path.join("wykresy", "krzywe_roc.png"), dpi=150)
 plt.show()
 
-# Krzywe ROC pokazują czułość i odsetek fałszywych alarmów (1 - specyficzność) przy wszystkich możliwych progach odcięcia
-# Krzywe wszystkich modeli niemal się pokrywają i leżą wyraźnie powyżej przekątnej
-# Potwierdza to, że modele mają bardzo podobną zdolność rozróżniania klas, a różnią się głównie położeniem progu odcięcia
-
-# Podsumowanie porównania modeli:
-# Las losowy ma najlepsze wyniki: najwyższe AUC i balanced accuracy zarówno na zbiorze testowym, jak i w walidacji
-# krzyżowej, przy czułości ok. 0,80 i specyficzności ok. 0,74-0,75.
-# Regresja logistyczna osiąga prawie takie same wyniki w walidacji krzyżowej
-# Drzewo decyzyjne wypada dobrze na zbiorze testowym, ale w walidacji krzyżowej nieco słabiej niż las losowy
-# i regresja logistyczna
-# SVM wykrywa najwięcej odejść, ale kosztem największej liczby fałszywych alarmów
-
-# Różnice między modelami są niewielkie, więc wybór zależy od celu
-# Jako model końcowy można wybrać las losowy
-# Gdyby priorytetem było wykrycie jak największej liczby odchodzących klientów, można rozważyć SVM
-
 # Analiza interpretowalności
 
-# Do analizy interpretowalności modelu została wykorzystana biblioteka dalex. Analiza składała się z poniższych kroków:
-# profili ceteris-paribus - wpływ zmiany jednej zmiennej na predykcję dla jednego klienta (predict_profile),
-# wykresów częściowej zależności - średni wpływ jednej zmiennej dla wielu klientów (model_profile),
-# weryfikacji udział każdej zmiennej w predykcji dla jednego klienta (predict_parts),
-# analizy ważności zmiennych (model_parts).
+# Do analizy interpretowalności modelu została wykorzystana biblioteka dalex. 
 # Do zbudowania próbki wybrana została losowa próba 1000 klientów ze zbioru uczącego, aby skrócić czas wykonywania
 # obliczeń.
 
@@ -510,7 +359,6 @@ warnings.filterwarnings("ignore", category=UserWarning, module="dalex")
 pd.set_option("display.max_columns", 10)
 
 os.makedirs("wykresy", exist_ok=True)
-
 
 def zapisz_wykres(fig, nazwa):
     fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.2, xanchor="center", x=0.5))
@@ -521,7 +369,6 @@ def zapisz_wykres(fig, nazwa):
     except Exception as blad:
         print(f"Nie udało się zapisać {nazwa}.png ({blad}). Zapisano tylko wersję HTML.")
     fig.show()
-
 
 model_las = siatka_las_losowy.best_estimator_
 
@@ -640,9 +487,7 @@ pdp_binarne = explainer_las.model_profile(variables=zmienne_binarne, variable_ty
 zapisz_wykres(pdp_binarne.plot(show=False, title="Wykresy częściowej zależności – zmienne binarne"),
               "pdp_binarne")
 
-# Wartości SHAP
 # Wykresy BD
-
 pozostale = [k for k in X_train.columns if k not in ["tenure", "Contract_Month-to-month", "MonthlyCharges"]]
 kolejnosc_1 = ["tenure", "Contract_Month-to-month", "MonthlyCharges"] + pozostale
 kolejnosc_2 = ["MonthlyCharges", "Contract_Month-to-month", "tenure"] + pozostale
