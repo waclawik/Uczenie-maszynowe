@@ -14,13 +14,11 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.svm import SVC
 from sklearn.metrics import confusion_matrix, recall_score, roc_auc_score, make_scorer, RocCurveDisplay
 
-
 # Tworzenie folderu "wykresy"
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("wykresy", exist_ok=True)
 
 data = pd.read_csv("Telco.csv")
-
 
 # Podstawowe informacje na temat danych
 print(data.head())
@@ -50,7 +48,6 @@ dane = data.copy()
 dane = dane.drop(columns="customerID")
 
 dane["TotalCharges"] = pd.to_numeric(dane["TotalCharges"], errors="coerce")
-
 
 # Podstawowe statystyki opisowe
 # Statystyki liczone są przed uzupełnieniem braków, więc TotalCharges ma 7032 obserwacje (11 braków jest pomijanych).
@@ -500,17 +497,23 @@ plt.show()
 
 # Analiza interpretowalności
 
-# Wykorzystanie pakietu dalex;
-# profile ceteris-paribus - wpływ zmiany jednej zmiennej na predykcję dla jednego klienta (predict_profile)
-# wykresy częściowej zależności - średni wpływ jednej zmiennej dla wielu klientów (model_profile)
-# udział każdej zmiennej w predykcji dla jednego klienta (predict_parts)
-# ważność zmiennych (model_parts)
+# Do analizy interpretowalności modelu została wykorzystana biblioteka dalex. Analiza składała się z poniższych kroków:
+# profili ceteris-paribus - wpływ zmiany jednej zmiennej na predykcję dla jednego klienta (predict_profile),
+# wykresów częściowej zależności - średni wpływ jednej zmiennej dla wielu klientów (model_profile),
+# weryfikacji udział każdej zmiennej w predykcji dla jednego klienta (predict_parts),
+# analizy ważności zmiennych (model_parts).
+# Do zbudowania próbki wybrana została losowa próba 1000 klientów ze zbioru uczącego, aby skrócić czas wykonywania
+# obliczeń.
 
 warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", category=UserWarning, module="dalex")
 pd.set_option("display.max_columns", 10)
+
+os.makedirs("wykresy", exist_ok=True)
 
 
 def zapisz_wykres(fig, nazwa):
+    fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.2, xanchor="center", x=0.5))
     sciezka = os.path.join("wykresy", nazwa)
     fig.write_html(sciezka + ".html")
     try:
@@ -522,7 +525,6 @@ def zapisz_wykres(fig, nazwa):
 
 model_las = siatka_las_losowy.best_estimator_
 
-# do zbudowania probki wybrana została losowa próba 1000 klientów ze zbioru uczącego, aby przyspieszyć obliczenia
 probka = X_train.sample(1000, random_state=42)
 explainer_las = dx.Explainer(model_las, probka, y_train.loc[probka.index], label="Las losowy")
 
@@ -595,14 +597,23 @@ klienci = [("odszedł (trafnie)", "odszedl", klient_odszedl),
 zmienne_liczbowe = ["tenure", "MonthlyCharges"]
 zmienne_binarne = ["TechSupport", "OnlineSecurity", "PaperlessBilling", "SeniorCitizen"]
 
+# Zmienne binarne przyjmują tylko wartości 0 i 1, więc profile liczymy tylko dla tych dwóch wartości
+podzialy_binarne = {zmienna: np.array([0, 1]) for zmienna in zmienne_binarne}
+
 for nazwa, skrot, klient in klienci:
-    pcp = explainer_las.predict_profile(new_observation=klient, variables=zmienne_liczbowe + zmienne_binarne)
-    zapisz_wykres(pcp.plot(variables=zmienne_liczbowe, show=False, title=f"Profile ceteris-paribus – klient: {nazwa}"),
-                  f"cp_liczbowe_{skrot}")
-    zapisz_wykres(pcp.plot(variables=zmienne_binarne, variable_type="categorical", show=False,
+    # zmienne liczbowe
+    pcp = explainer_las.predict_profile(new_observation=klient, variables=zmienne_liczbowe)
+    zapisz_wykres(pcp.plot(variables=zmienne_liczbowe, show=False,
                            title=f"Profile ceteris-paribus – klient: {nazwa}"),
+                  f"cp_liczbowe_{skrot}")
+
+    # zmienne binarne
+    pcp_binarne = explainer_las.predict_profile(new_observation=klient, variable_splits=podzialy_binarne)
+    zapisz_wykres(pcp_binarne.plot(variables=zmienne_binarne, variable_type="categorical", show=False,
+                                   title=f"Profile ceteris-paribus – klient: {nazwa}"),
                   f"cp_binarne_{skrot}")
-# Do obliczeń nie są wykorzystywane zmienne binarne
+# Nie liczymy profili dla pojedynczych zmiennych zero-jedynkowych z kodowania Contract, InternetService
+# i PaymentMethod, ponieważ zmiana jednej z nich bez zmiany pozostałych tworzyłaby niemożliwego klienta.
 
 # Wykresy częściowej zależności
 pdp = explainer_las.model_profile(variables=zmienne_liczbowe, N=300, random_state=42)
@@ -619,13 +630,13 @@ zapisz_wykres(
 # Rodzaj internetu: światłowód i pozostali
 pdp_internet = explainer_las.model_profile(variables=zmienne_liczbowe, groups="InternetService_Fiber optic",
                                            N=300, random_state=42)
-zapisz_wykres(
-    pdp_internet.plot(geom="profiles", show=False, title="PDP w podziale na rodzaj internetu (1 = światłowód)"),
-    "pdp_internet")
+zapisz_wykres(pdp_internet.plot(geom="profiles", show=False,
+                                title="PDP w podziale na rodzaj internetu (1 = światłowód)"),
+              "pdp_internet")
 
 # Zmienne binarne
-pdp_binarne = explainer_las.model_profile(variables=zmienne_binarne, variable_type="categorical", N=300,
-                                          random_state=42)
+pdp_binarne = explainer_las.model_profile(variables=zmienne_binarne, variable_type="categorical",
+                                          variable_splits=podzialy_binarne, N=300, random_state=42)
 zapisz_wykres(pdp_binarne.plot(show=False, title="Wykresy częściowej zależności – zmienne binarne"),
               "pdp_binarne")
 
