@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="ALL" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="2a4e1aa0-b57c-4da6-af3d-f0632ebe5a61" name="Changes" comment="Interpretowalność modeli + wykresy - finalna wersja" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Jupyter Notebook" />
+        <option value="Python Script" />
+      </list>
+    </option>
+  </component>
+  <component name="FlaskConsoleOptions" custom-start-script="import sys; print('Python %s on %s' % (sys.version, sys.platform)); sys.path.extend([WORKING_DIR_AND_PYTHON_PATHS])&#10;from flask.cli import ScriptInfo, NoAppException&#10;for module in [&quot;main.py&quot;, &quot;wsgi.py&quot;, &quot;app.py&quot;]:&#10;    try: locals().update(ScriptInfo(app_import_path=module, create_app=None).load_app().make_shell_context()); print(&quot;\nFlask App: %s&quot; % app.import_name); break&#10;    except NoAppException: pass">
+    <envs>
+      <env key="FLASK_APP" value="app" />
+    </envs>
+    <option name="myCustomStartScript" value="import sys; print('Python %s on %s' % (sys.version, sys.platform)); sys.path.extend([WORKING_DIR_AND_PYTHON_PATHS])&#10;from flask.cli import ScriptInfo, NoAppException&#10;for module in [&quot;main.py&quot;, &quot;wsgi.py&quot;, &quot;app.py&quot;]:&#10;    try: locals().update(ScriptInfo(app_import_path=module, create_app=None).load_app().make_shell_context()); print(&quot;\nFlask App: %s&quot; % app.import_name); break&#10;    except NoAppException: pass" />
+    <option name="myEnvs">
+      <map>
+        <entry key="FLASK_APP" value="app" />
+      </map>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="PUSH_AUTO_UPDATE" value="true" />
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;history&quot;: [
+    {
+      &quot;assignee&quot;: &quot;I-Zientarska&quot;
+    }
+  ],
+  &quot;lastFilter&quot;: {
+    &quot;assignee&quot;: &quot;I-Zientarska&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/waclawik/Uczenie-maszynowe.git&quot;,
+    &quot;accountId&quot;: &quot;bbfe30ed-374e-4abe-84e8-0dc45576adce&quot;
+  }
+}</component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.347241366293082" />
+      <entry key="MS500" value="3.88767285360134" />
+      <entry key="S2" value="10.34303585919026" />
+      <entry key="S5" value="17.83640760215839" />
+      <entry key="S10" value="22.99900353181524" />
+      <entry key="S30" value="27.920647468831348" />
+      <entry key="S60" value="29.41438582562459" />
+      <entry key="M2" value="30.588020307642683" />
+      <entry key="M5" value="35.99950162207856" />
+      <entry key="M10" value="47.13044290134254" />
+      <entry key="M15" value="55.731876950634316" />
+      <entry key="M30" value="72.97719444796769" />
+      <entry key="H1" value="100.59029419321402" />
+      <entry key="H2" value="192.20653181219348" />
+      <entry key="H4" value="440.87818335660387" />
+      <entry key="D1" value="1369.1863206095713" />
+      <entry key="W1" value="1734.2930567188391" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="9.82154465875881E-175" />
+      <entry key="S60" value="9.910370658456469E-88" />
+      <entry key="M2" value="3.1480789645803214E-44" />
+      <entry key="M5" value="4.000215790207062E-18" />
+      <entry key="M10" value="2.2532121137209533E-9" />
+      <entry key="M15" value="2.1984197822609594E-6" />
+      <entry key="M30" value="0.003154483575684239" />
+      <entry key="H1" value="0.1678612447730716" />
+      <entry key="H2" value="1.4826677038251874" />
+      <entry key="H4" value="5.492609422439537" />
+      <entry key="D1" value="22.38698867727447" />
+      <entry key="W1" value="29.564806370510397" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="1.2028614784641325" />
+      <entry key="MS500" value="3.807477272291586" />
+      <entry key="S2" value="10.286060192380505" />
+      <entry key="S5" value="17.794536173107538" />
+      <entry key="S10" value="22.971249209057728" />
+      <entry key="S30" value="27.909193075232007" />
+      <entry key="S60" value="29.408319113575573" />
+      <entry key="M2" value="30.58481798353837" />
+      <entry key="M5" value="35.99776566532701" />
+      <entry key="M10" value="47.12905389150758" />
+      <entry key="M15" value="55.73065316421714" />
+      <entry key="M30" value="72.9793159291275" />
+      <entry key="H1" value="100.75668659725122" />
+      <entry key="H2" value="193.68578614771332" />
+      <entry key="H4" value="446.36590369073116" />
+      <entry key="D1" value="1391.5709749903542" />
+      <entry key="W1" value="1763.857454160312" />
+    </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 6,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3L6kiJaL42e3uVVGL3hdxFyWT9P" />
+  <component name="ProjectLevelVcsManager">
+    <ConfirmationsSetting value="2" id="Add" />
+  </component>
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;KEY_CHAT_IN_TOOLWINDOW&quot;: &quot;false&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.kod_Wacławik_Zientarska.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/izaaa/OneDrive/Dokumenty/Studia AGH/II_stopień/Uczenie maszynowe/Uczenie-maszynowe&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable&quot;
+  }
+}</component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\izaaa\OneDrive\Dokumenty\Studia AGH\II_stopień\Uczenie maszynowe\Uczenie-maszynowe\ćwiczenia" />
+    </key>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-9f26556bf277-JavaScript-PY-263.8311.194" />
+        <option value="bundled-python-sdk-bd0420dd69d0-f23a76ab2c22-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.8311.194" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="2a4e1aa0-b57c-4da6-af3d-f0632ebe5a61" name="Changes" comment="" />
+      <created>1792782030393</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1792782030393</updated>
+      <workItem from="1792782031403" duration="3091000" />
+      <workItem from="1792785227368" duration="7530000" />
+      <workItem from="1792793147620" duration="454000" />
+      <workItem from="1792822033200" duration="801000" />
+      <workItem from="1792822889843" duration="3385000" />
+      <workItem from="1792919342329" duration="3451000" />
+      <workItem from="1793443201707" duration="466000" />
+      <workItem from="1795121457733" duration="5656000" />
+      <workItem from="1795251322293" duration="510000" />
+      <workItem from="1795251886835" duration="2165000" />
+      <workItem from="1795261318078" duration="638000" />
+      <workItem from="1795265629996" duration="2059000" />
+      <workItem from="1795619048005" duration="5722000" />
+      <workItem from="1795713607388" duration="874000" />
+      <workItem from="1795714632791" duration="6639000" />
+      <workItem from="1795866515330" duration="6448000" />
+      <workItem from="1795874337600" duration="565000" />
+      <workItem from="1795874933429" duration="2506000" />
+      <workItem from="1795886213924" duration="2747000" />
+      <workItem from="1795889044974" duration="4000" />
+      <workItem from="1795975204801" duration="5803000" />
+      <workItem from="1795990361346" duration="98000" />
+      <workItem from="1795990787122" duration="46000" />
+      <workItem from="1797004526973" duration="1770000" />
+      <workItem from="1797008935286" duration="1588000" />
+    </task>
+    <task id="LOCAL-00001" summary="Uff">
+      <option name="closed" value="true" />
+      <created>1792792760164</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1792792760164</updated>
+    </task>
+    <task id="LOCAL-00002" summary="Zajęcia 3 - zadanie 1 i 2">
+      <option name="closed" value="true" />
+      <created>1792921947390</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1792921947390</updated>
+    </task>
+    <task id="LOCAL-00003" summary="Zajęcia 1 i 2">
+      <option name="closed" value="true" />
+      <created>1792922015020</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1792922015020</updated>
+    </task>
+    <task id="LOCAL-00004" summary="Zajęcia 1 i 2 - HTML">
+      <option name="closed" value="true" />
+      <created>1792922072570</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1792922072570</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Zajęcia 3 i 4">
+      <option name="closed" value="true" />
+      <created>1795127053178</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1795127053178</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Zajęcia 3 i 4">
+      <option name="closed" value="true" />
+      <created>1795255320693</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1795255320693</updated>
+    </task>
+    <task id="LOCAL-00007" summary="Zajęcia 3 i 4">
+      <option name="closed" value="true" />
+      <created>1795255346239</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1795255346239</updated>
+    </task>
+    <task id="LOCAL-00008" summary="Import kodu z projektu wraz z danymi">
+      <option name="closed" value="true" />
+      <created>1795619182061</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1795619182061</updated>
+    </task>
+    <task id="LOCAL-00009" summary="Merge remote-tracking branch 'origin/main'">
+      <option name="closed" value="true" />
+      <created>1795619299174</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1795619299174</updated>
+    </task>
+    <task id="LOCAL-00010" summary="Porządkowanie plików">
+      <option name="closed" value="true" />
+      <created>1795619411667</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1795619411667</updated>
+    </task>
+    <task id="LOCAL-00011" summary="Merge remote-tracking branch 'origin/main'">
+      <option name="closed" value="true" />
+      <created>1795632967908</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1795632967909</updated>
+    </task>
+    <task id="LOCAL-00012" summary="Obróbka danych przed podziałem na zbiór uczący i testowy.">
+      <option name="closed" value="true" />
+      <created>1795633050895</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1795633050895</updated>
+    </task>
+    <task id="LOCAL-00013" summary="Modele UM (regresja logistyczna, drzewa decyzyjne, las losowy, SVM)">
+      <option name="closed" value="true" />
+      <created>1795721369727</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1795721369727</updated>
+    </task>
+    <task id="LOCAL-00014" summary="Modele UM (regresja logistyczna, drzewa decyzyjne, las losowy, SVM) - mała poprawka">
+      <option name="closed" value="true" />
+      <created>1795721436076</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1795721436076</updated>
+    </task>
+    <task id="LOCAL-00015" summary="Interpretowalność modeli + wykresu">
+      <option name="closed" value="true" />
+      <created>1795885047797</created>
+      <option name="number" value="00015" />
+      <option name="presentableId" value="LOCAL-00015" />
+      <option name="project" value="LOCAL" />
+      <updated>1795885047798</updated>
+    </task>
+    <task id="LOCAL-00016" summary="Interpretowalność modeli + wykresy - finalna wersja">
+      <option name="closed" value="true" />
+      <created>1795981442086</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1795981442087</updated>
+    </task>
+    <option name="localTasksCounter" value="17" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Uff" />
+    <MESSAGE value="Zajęcia 3 - zadanie 1 i 2" />
+    <MESSAGE value="Zajęcia 1 i 2" />
+    <MESSAGE value="Zajęcia 1 i 2 - HTML" />
+    <MESSAGE value="Zajęcia 3 i 4" />
+    <MESSAGE value="Import kodu z projektu wraz z danymi" />
+    <MESSAGE value="Porządkowanie plików" />
+    <MESSAGE value="Merge remote-tracking branch 'origin/main'" />
+    <MESSAGE value="Obróbka danych przed podziałem na zbiór uczący i testowy." />
+    <MESSAGE value="Modele UM (regresja logistyczna, drzewa decyzyjne, las losowy, SVM)" />
+    <MESSAGE value="Modele UM (regresja logistyczna, drzewa decyzyjne, las losowy, SVM) - mała poprawka" />
+    <MESSAGE value="Interpretowalność modeli + wykresu" />
+    <MESSAGE value="Interpretowalność modeli + wykresy - poprawki" />
+    <MESSAGE value="Interpretowalność modeli + wykresy - finalna wersja" />
+    <option name="LAST_COMMIT_MESSAGE" value="Interpretowalność modeli + wykresy - finalna wersja" />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/Uczenie_maszynowe$kod_Wacawik_Zientarska.coverage" NAME="kod_Wacławik_Zientarska Coverage Results" MODIFIED="1797009732355" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/EDP" />
+  </component>
+</project>
