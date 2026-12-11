@@ -59,7 +59,7 @@ plt.tight_layout()
 plt.savefig(os.path.join("wykresy", "histogramy.png"), dpi=150)
 plt.show()
 
-# Dekompozycja zmienności na zmienność między województwami (between) i w czasie (within)
+# Dekompozycja zmienności na zmienność między województwami i w czasie
 # Estymator FE korzysta tylko ze zmienności within, dlatego warto sprawdzić jej udział.
 dekompozycja = {}
 for kolumna in zmienne:
@@ -165,178 +165,178 @@ for kolumny in [zmienne_x, regresory]:
                     index=kolumny)
     print(vif.round(2), "\n")
 
-    # 2. Wybór postaci modelu
+# 2. Wybór postaci modelu
 
-    # Dane z indeksem (województwo, rok) - format wymagany przez linearmodels
-    panel = dane.set_index(["wojewodztwo", "rok"])
-    y = panel[zmienna_y]
-    X = add_constant(panel[regresory])
+# Dane z indeksem (województwo, rok) - format wymagany przez linearmodels
+panel = dane.set_index(["wojewodztwo", "rok"])
+y = panel[zmienna_y]
+X = add_constant(panel[regresory])
 
-    # Model regresji łącznej
-    model_laczny = PooledOLS(y, X).fit()
-    print(model_laczny)
+# Model regresji łącznej
+model_laczny = PooledOLS(y, X).fit()
+print(model_laczny)
 
-    # Model z efektami ustalonymi (estymator within)
-    model_fe = PanelOLS(y, X, entity_effects=True).fit()
-    print(model_fe)
+# Model z efektami ustalonymi (estymator within)
+model_fe = PanelOLS(y, X, entity_effects=True).fit()
+print(model_fe)
 
-    # Test F na łączną nieistotność efektów indywidualnych (podawany w wyniku modelu FE)
-    print(f"F = {model_fe.f_pooled.stat:.3f}, p-value = {model_fe.f_pooled.pval:.4g}")
+# Test F na łączną nieistotność efektów indywidualnych (podawany w wyniku modelu FE)
+print(f"F = {model_fe.f_pooled.stat:.3f}, p-value = {model_fe.f_pooled.pval:.4g}")
 
-    # Oszacowane efekty indywidualne województw
-    efekty = model_fe.estimated_effects.groupby(level=0).first().iloc[:, 0].sort_values()
-    print(efekty.round(3))
+# Oszacowane efekty indywidualne województw
+efekty = model_fe.estimated_effects.groupby(level=0).first().iloc[:, 0].sort_values()
+print(efekty.round(3))
 
-    # Model z efektami losowymi (UMNK)
-    model_re = RandomEffects(y, X).fit()
-    print(model_re)
-    print(model_re.variance_decomposition)
-    print("theta:", model_re.theta.iloc[0, 0].round(4))
+# Model z efektami losowymi (UMNK)
+model_re = RandomEffects(y, X).fit()
+print(model_re)
+print(model_re.variance_decomposition)
+print("theta:", model_re.theta.iloc[0, 0].round(4))
 
-    modele = {"Model łączny": model_laczny, "FE": model_fe, "RE": model_re}
-    print(compare(modele, stars=True))
-
-
-    # Model jednokierunkowy i dwukierunkowy - Kasia
-    # Nowe modele dopisz do słownika "modele" - testy z części 4 policzą się wtedy też dla nich.
-
-    # Wybór modelu na podstawie testów - Kasia
-
-    # 3. Ostateczny dobór zmiennych - Kasia
-
-    # 4. Weryfikacja modelu
-
-    # Funkcje pomocnicze
-    # Dla FE i RE testujemy reszty idiosynkratyczne, czyli po usunięciu efektu indywidualnego.
-    def reszty(model):
-        if hasattr(model, "idiosyncratic"):
-            return model.idiosyncratic.iloc[:, 0]
-        return model.resids
+modele = {"Model łączny": model_laczny, "FE": model_fe, "RE": model_re}
+print(compare(modele, stars=True))
 
 
-    def opoznienie(seria, k=1):
-        return seria.groupby(level=0).shift(k)
+# Model jednokierunkowy i dwukierunkowy - Kasia
+# Nowe modele dopisz do słownika "modele" - testy z części 4 policzą się wtedy też dla nich.
+
+# Wybór modelu na podstawie testów - Kasia
+
+# 3. Ostateczny dobór zmiennych - Kasia
+
+# 4. Weryfikacja modelu
+
+# Funkcje pomocnicze
+# Dla FE i RE testujemy reszty idiosynkratyczne, czyli po usunięciu efektu indywidualnego.
+def reszty(model):
+    if hasattr(model, "idiosyncratic"):
+        return model.idiosyncratic.iloc[:, 0]
+    return model.resids
 
 
-    def test_wooldridge(y, X):
-        # Regresja w pierwszych różnicach, następnie reszty regresowane na resztach opóźnionych.
-        # Przy braku autokorelacji współczynnik wynosi -0,5.
-        X_ = X.drop(columns="const")
-        roznice = pd.concat([y.groupby(level=0).diff().rename("dy"), X_.groupby(level=0).diff()], axis=1).dropna()
-        r = OLS(roznice["dy"], roznice[X_.columns]).fit().resid
-        d = pd.concat([r.rename("r"), opoznienie(r).rename("r_lag")], axis=1).dropna()
-        grupy = pd.factorize(d.index.get_level_values(0))[0]
-        pomocnicza = OLS(d["r"], d[["r_lag"]]).fit(cov_type="cluster", cov_kwds={"groups": grupy})
-        F = ((pomocnicza.params["r_lag"] + 0.5) / pomocnicza.bse["r_lag"]) ** 2
-        n = len(np.unique(grupy))
-        return F, stats.f.sf(F, 1, n - 1)
+def opoznienie(seria, k=1):
+    return seria.groupby(level=0).shift(k)
 
 
-    def test_breusch_godfrey(model, X):
-        e = reszty(model).rename("e")
-        d = pd.concat([e, X.drop(columns="const"), opoznienie(e).rename("e_lag")], axis=1).dropna()
-        pomocnicza = OLS(d["e"], add_constant(d.drop(columns="e"))).fit()
-        LM = pomocnicza.nobs * pomocnicza.rsquared
-        return LM, stats.chi2.sf(LM, 1)
+def test_wooldridge(y, X):
+    # Regresja w pierwszych różnicach, następnie reszty regresowane na resztach opóźnionych.
+    # Przy braku autokorelacji współczynnik wynosi -0,5.
+    X_ = X.drop(columns="const")
+    roznice = pd.concat([y.groupby(level=0).diff().rename("dy"), X_.groupby(level=0).diff()], axis=1).dropna()
+    r = OLS(roznice["dy"], roznice[X_.columns]).fit().resid
+    d = pd.concat([r.rename("r"), opoznienie(r).rename("r_lag")], axis=1).dropna()
+    grupy = pd.factorize(d.index.get_level_values(0))[0]
+    pomocnicza = OLS(d["r"], d[["r_lag"]]).fit(cov_type="cluster", cov_kwds={"groups": grupy})
+    F = ((pomocnicza.params["r_lag"] + 0.5) / pomocnicza.bse["r_lag"]) ** 2
+    n = len(np.unique(grupy))
+    return F, stats.f.sf(F, 1, n - 1)
 
 
-    def statystyka_dw(model):
-        e = reszty(model)
-        return ((e - opoznienie(e)).dropna() ** 2).sum() / (e ** 2).sum()
+def test_breusch_godfrey(model, X):
+    e = reszty(model).rename("e")
+    d = pd.concat([e, X.drop(columns="const"), opoznienie(e).rename("e_lag")], axis=1).dropna()
+    pomocnicza = OLS(d["e"], add_constant(d.drop(columns="e"))).fit()
+    LM = pomocnicza.nobs * pomocnicza.rsquared
+    return LM, stats.chi2.sf(LM, 1)
 
 
-    def test_wald_grupowy(model):
-        # Zmodyfikowany test Walda (xttest3 w Stata)
-        e2 = reszty(model) ** 2
-        grupy = e2.groupby(level=0)
-        sigma_i, T_i = grupy.mean(), grupy.size()
-        V_i = grupy.apply(lambda s: ((s - s.mean()) ** 2).sum()) / (T_i * (T_i - 1))
-        W = ((sigma_i - e2.mean()) ** 2 / V_i).sum()
-        return W, stats.chi2.sf(W, len(sigma_i))
+def statystyka_dw(model):
+    e = reszty(model)
+    return ((e - opoznienie(e)).dropna() ** 2).sum() / (e ** 2).sum()
 
 
-    def test_pesaran_cd(model):
-        e = reszty(model).unstack(level=0)
-        T, N = e.shape
-        rho = e.corr().values[np.triu_indices(N, k=1)]
-        CD = np.sqrt(2 * T / (N * (N - 1))) * rho.sum()
-        return CD, 2 * stats.norm.sf(abs(CD))
+def test_wald_grupowy(model):
+    # Zmodyfikowany test Walda (xttest3 w Stata)
+    e2 = reszty(model) ** 2
+    grupy = e2.groupby(level=0)
+    sigma_i, T_i = grupy.mean(), grupy.size()
+    V_i = grupy.apply(lambda s: ((s - s.mean()) ** 2).sum()) / (T_i * (T_i - 1))
+    W = ((sigma_i - e2.mean()) ** 2 / V_i).sum()
+    return W, stats.chi2.sf(W, len(sigma_i))
 
 
-    def diagnostyka(model, y, X):
-        e = reszty(model)
-        X_ = X.loc[e.index]
-        wyniki = {
-            "Wooldridge (autokorelacja)": test_wooldridge(y, X),
-            "Breusch-Godfrey (autokorelacja)": test_breusch_godfrey(model, X),
-            "Durbin-Watson panelowy": (statystyka_dw(model), np.nan),
-            "Breusch-Pagan (heteroskedastyczność)": het_breuschpagan(e.values, X_.values, robust=True)[:2],
-            "White (heteroskedastyczność)": het_white(e.values, X_.values)[:2],
-            "Wald (heterosk. grupowa)": test_wald_grupowy(model),
-            "Jarque-Bera (normalność)": tuple(stats.jarque_bera(e)),
-            "Shapiro-Wilk (normalność)": tuple(stats.shapiro(e)),
-            "Pesaran CD (zależność przekrojowa)": test_pesaran_cd(model),
-        }
-        tabela = pd.DataFrame(wyniki, index=["statystyka", "p-value"]).T
-        tabela["decyzja"] = np.where(tabela["p-value"] < 0.05, "odrzucamy H0", "brak podstaw do odrzucenia H0")
-        tabela.loc[tabela["p-value"].isna(), "decyzja"] = ""
-        return tabela
+def test_pesaran_cd(model):
+    e = reszty(model).unstack(level=0)
+    T, N = e.shape
+    rho = e.corr().values[np.triu_indices(N, k=1)]
+    CD = np.sqrt(2 * T / (N * (N - 1))) * rho.sum()
+    return CD, 2 * stats.norm.sf(abs(CD))
 
 
-    # Testy dla każdego modelu
-    # Autokorelacja: H0 - brak autokorelacji 1. rzędu
-    # Heteroskedastyczność: H0 - homoskedastyczność (w teście Walda: jednakowa wariancja w województwach)
-    # Normalność: H0 - reszty mają rozkład normalny
-    # Pesaran CD: H0 - brak korelacji reszt między województwami
-    for nazwa, model in modele.items():
-        print(f"\n{nazwa}")
-        print(diagnostyka(model, y, X).round(4).to_string())
-        e = reszty(model)
-        print("Autokorelacja reszt rzędu 1:", round(e.corr(opoznienie(e)), 3))
-        print("Skośność reszt:", round(stats.skew(e), 3), " Kurtoza reszt:", round(stats.kurtosis(e, fisher=False), 3))
+def diagnostyka(model, y, X):
+    e = reszty(model)
+    X_ = X.loc[e.index]
+    wyniki = {
+        "Wooldridge (autokorelacja)": test_wooldridge(y, X),
+        "Breusch-Godfrey (autokorelacja)": test_breusch_godfrey(model, X),
+        "Durbin-Watson panelowy": (statystyka_dw(model), np.nan),
+        "Breusch-Pagan (heteroskedastyczność)": het_breuschpagan(e.values, X_.values, robust=True)[:2],
+        "White (heteroskedastyczność)": het_white(e.values, X_.values)[:2],
+        "Wald (heterosk. grupowa)": test_wald_grupowy(model),
+        "Jarque-Bera (normalność)": tuple(stats.jarque_bera(e)),
+        "Shapiro-Wilk (normalność)": tuple(stats.shapiro(e)),
+        "Pesaran CD (zależność przekrojowa)": test_pesaran_cd(model),
+    }
+    tabela = pd.DataFrame(wyniki, index=["statystyka", "p-value"]).T
+    tabela["decyzja"] = np.where(tabela["p-value"] < 0.05, "odrzucamy H0", "brak podstaw do odrzucenia H0")
+    tabela.loc[tabela["p-value"].isna(), "decyzja"] = ""
+    return tabela
 
-    # Histogramy reszt, wykresy Q-Q i reszty względem wartości dopasowanych
-    fig, osie = plt.subplots(3, 3, figsize=(15, 12))
-    for wiersz, (nazwa, model) in zip(osie, modele.items()):
-        e = reszty(model)
-        wiersz[0].hist(e, bins=25)
-        wiersz[0].set_title(f"{nazwa} - histogram reszt")
-        stats.probplot(e, dist="norm", plot=wiersz[1])
-        wiersz[1].set_title(f"{nazwa} - wykres Q-Q")
-        wiersz[2].scatter(model.fitted_values.iloc[:, 0].loc[e.index], e, s=10)
-        wiersz[2].axhline(0, color="grey", linestyle="--")
-        wiersz[2].set_title(f"{nazwa} - reszty a wartości dopasowane")
-        wiersz[2].set_xlabel("Wartości dopasowane")
-        wiersz[2].set_ylabel("Reszty")
-    plt.tight_layout()
-    plt.savefig(os.path.join("wykresy", "reszty_diagnostyka.png"), dpi=150)
-    plt.show()
 
-    # Reszty w czasie - wizualizacja autokorelacji
-    reszty_fe = reszty(model_fe).unstack(level=0)
-    reszty_fe.plot(figsize=(10, 5), legend=False, alpha=0.4, color="tab:blue")
-    plt.plot(reszty_fe.index, reszty_fe.mean(axis=1), color="tab:orange", linewidth=2.5, label="średnia")
-    plt.axhline(0, color="grey", linestyle="--")
-    plt.title("Reszty modelu FE w czasie (linie: województwa)")
-    plt.xlabel("Rok")
-    plt.ylabel("Reszta")
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join("wykresy", "reszty_w_czasie_FE.png"), dpi=150)
-    plt.show()
+# Testy dla każdego modelu
+# Autokorelacja: H0 - brak autokorelacji 1. rzędu
+# Heteroskedastyczność: H0 - homoskedastyczność (w teście Walda: jednakowa wariancja w województwach)
+# Normalność: H0 - reszty mają rozkład normalny
+# Pesaran CD: H0 - brak korelacji reszt między województwami
+for nazwa, model in modele.items():
+    print(f"\n{nazwa}")
+    print(diagnostyka(model, y, X).round(4).to_string())
+    e = reszty(model)
+    print("Autokorelacja reszt rzędu 1:", round(e.corr(opoznienie(e)), 3))
+    print("Skośność reszt:", round(stats.skew(e), 3), " Kurtoza reszt:", round(stats.kurtosis(e, fisher=False), 3))
 
-    # Odchylenie standardowe reszt w województwach - heteroskedastyczność grupowa
-    reszty(model_fe).groupby(level=0).std().sort_values().plot(kind="barh", figsize=(8, 6))
-    plt.axvline(reszty(model_fe).std(), color="grey", linestyle="--")
-    plt.title("Odchylenie standardowe reszt modelu FE w województwach")
-    plt.xlabel("Odchylenie standardowe reszt")
-    plt.ylabel("")
-    plt.tight_layout()
-    plt.savefig(os.path.join("wykresy", "wariancja_reszt_FE.png"), dpi=150)
-    plt.show()
+# Histogramy reszt, wykresy Q-Q i reszty względem wartości dopasowanych
+fig, osie = plt.subplots(3, 3, figsize=(15, 12))
+for wiersz, (nazwa, model) in zip(osie, modele.items()):
+    e = reszty(model)
+    wiersz[0].hist(e, bins=25)
+    wiersz[0].set_title(f"{nazwa} - histogram reszt")
+    stats.probplot(e, dist="norm", plot=wiersz[1])
+    wiersz[1].set_title(f"{nazwa} - wykres Q-Q")
+    wiersz[2].scatter(model.fitted_values.iloc[:, 0].loc[e.index], e, s=10)
+    wiersz[2].axhline(0, color="grey", linestyle="--")
+    wiersz[2].set_title(f"{nazwa} - reszty a wartości dopasowane")
+    wiersz[2].set_xlabel("Wartości dopasowane")
+    wiersz[2].set_ylabel("Reszty")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "reszty_diagnostyka.png"), dpi=150)
+plt.show()
 
-    # Eliminacja autokorelacji i heteroskedastyczności - Kasia
+# Reszty w czasie - wizualizacja autokorelacji
+reszty_fe = reszty(model_fe).unstack(level=0)
+reszty_fe.plot(figsize=(10, 5), legend=False, alpha=0.4, color="tab:blue")
+plt.plot(reszty_fe.index, reszty_fe.mean(axis=1), color="tab:orange", linewidth=2.5, label="średnia")
+plt.axhline(0, color="grey", linestyle="--")
+plt.title("Reszty modelu FE w czasie (linie: województwa)")
+plt.xlabel("Rok")
+plt.ylabel("Reszta")
+plt.legend()
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "reszty_w_czasie_FE.png"), dpi=150)
+plt.show()
 
-    # 5. Prezentacja ostatecznej postaci modelu i jego ocena - Kasia
+# Odchylenie standardowe reszt w województwach - heteroskedastyczność grupowa
+reszty(model_fe).groupby(level=0).std().sort_values().plot(kind="barh", figsize=(8, 6))
+plt.axvline(reszty(model_fe).std(), color="grey", linestyle="--")
+plt.title("Odchylenie standardowe reszt modelu FE w województwach")
+plt.xlabel("Odchylenie standardowe reszt")
+plt.ylabel("")
+plt.tight_layout()
+plt.savefig(os.path.join("wykresy", "wariancja_reszt_FE.png"), dpi=150)
+plt.show()
 
-    # Model dynamiczny
+# Eliminacja autokorelacji i heteroskedastyczności - Kasia
+
+# 5. Prezentacja ostatecznej postaci modelu i jego ocena - Kasia
+
+# Model dynamiczny

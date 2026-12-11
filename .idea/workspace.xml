@@ -4,7 +4,11 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="2a4e1aa0-b57c-4da6-af3d-f0632ebe5a61" name="Changes" comment="Interpretowalność modeli + wykresy - finalna wersja" />
+    <list default="true" id="2a4e1aa0-b57c-4da6-af3d-f0632ebe5a61" name="Changes" comment="Kod - Iza">
+      <change afterPath="$PROJECT_DIR$/EDP/pkt_1_i_2_sprawozdanie.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/EDP/kod_Wacławik_Zientarska.py" beforeDir="false" afterPath="$PROJECT_DIR$/EDP/kod_Wacławik_Zientarska.py" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -15,6 +19,7 @@
       <list>
         <option value="Jupyter Notebook" />
         <option value="Python Script" />
+        <option value="Markdown File" />
       </list>
     </option>
   </component>
@@ -55,23 +60,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.347241366293082" />
-      <entry key="MS500" value="3.88767285360134" />
-      <entry key="S2" value="10.34303585919026" />
-      <entry key="S5" value="17.83640760215839" />
-      <entry key="S10" value="22.99900353181524" />
-      <entry key="S30" value="27.920647468831348" />
-      <entry key="S60" value="29.41438582562459" />
-      <entry key="M2" value="30.588020307642683" />
-      <entry key="M5" value="35.99950162207856" />
-      <entry key="M10" value="47.13044290134254" />
-      <entry key="M15" value="55.731876950634316" />
-      <entry key="M30" value="72.97719444796769" />
-      <entry key="H1" value="100.59029419321402" />
-      <entry key="H2" value="192.20653181219348" />
-      <entry key="H4" value="440.87818335660387" />
-      <entry key="D1" value="1369.1863206095713" />
-      <entry key="W1" value="1734.2930567188391" />
+      <entry key="MS100" value="1.0000001143531942" />
+      <entry key="MS500" value="1.040893064732969" />
+      <entry key="S2" value="1.4496891560738758" />
+      <entry key="S5" value="1.7263818258467525" />
+      <entry key="S10" value="1.852466223411181" />
+      <entry key="S30" value="2.234707699216056" />
+      <entry key="S60" value="4.182363927043321" />
+      <entry key="M2" value="8.482515851934993" />
+      <entry key="M5" value="14.676863377213337" />
+      <entry key="M10" value="18.159647589542278" />
+      <entry key="M15" value="20.821234002906408" />
+      <entry key="M30" value="33.04594578401715" />
+      <entry key="H1" value="63.021029047130156" />
+      <entry key="H2" value="145.35024225895256" />
+      <entry key="H4" value="375.1537823990316" />
+      <entry key="D1" value="1342.450872838207" />
+      <entry key="W1" value="1748.9667701778899" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -79,37 +84,37 @@
       <entry key="S2" value="0.0" />
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
-      <entry key="S30" value="9.82154465875881E-175" />
-      <entry key="S60" value="9.910370658456469E-88" />
-      <entry key="M2" value="3.1480789645803214E-44" />
-      <entry key="M5" value="4.000215790207062E-18" />
-      <entry key="M10" value="2.2532121137209533E-9" />
-      <entry key="M15" value="2.1984197822609594E-6" />
-      <entry key="M30" value="0.003154483575684239" />
-      <entry key="H1" value="0.1678612447730716" />
-      <entry key="H2" value="1.4826677038251874" />
-      <entry key="H4" value="5.492609422439537" />
-      <entry key="D1" value="22.38698867727447" />
-      <entry key="W1" value="29.564806370510397" />
+      <entry key="S30" value="6.974083955371837E-222" />
+      <entry key="S60" value="2.640849097430731E-111" />
+      <entry key="M2" value="5.138927151852701E-56" />
+      <entry key="M5" value="7.712837073022946E-23" />
+      <entry key="M10" value="9.893898397642769E-12" />
+      <entry key="M15" value="5.8950505818982724E-8" />
+      <entry key="M30" value="5.165551868841868E-4" />
+      <entry key="H1" value="0.06792734926723719" />
+      <entry key="H2" value="0.9431720920023999" />
+      <entry key="H4" value="4.380788381285289" />
+      <entry key="D1" value="21.558801100705725" />
+      <entry key="W1" value="29.406024462241277" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.2028614784641325" />
-      <entry key="MS500" value="3.807477272291586" />
-      <entry key="S2" value="10.286060192380505" />
-      <entry key="S5" value="17.794536173107538" />
-      <entry key="S10" value="22.971249209057728" />
-      <entry key="S30" value="27.909193075232007" />
-      <entry key="S60" value="29.408319113575573" />
-      <entry key="M2" value="30.58481798353837" />
-      <entry key="M5" value="35.99776566532701" />
-      <entry key="M10" value="47.12905389150758" />
-      <entry key="M15" value="55.73065316421714" />
-      <entry key="M30" value="72.9793159291275" />
-      <entry key="H1" value="100.75668659725122" />
-      <entry key="H2" value="193.68578614771332" />
-      <entry key="H4" value="446.36590369073116" />
-      <entry key="D1" value="1391.5709749903542" />
-      <entry key="W1" value="1763.857454160312" />
+      <entry key="MS100" value="0.8705506663569933" />
+      <entry key="MS500" value="1.0127064450422916" />
+      <entry key="S2" value="1.4404499617478996" />
+      <entry key="S5" value="1.7221041780334878" />
+      <entry key="S10" value="1.850195034310038" />
+      <entry key="S30" value="2.2338188642853174" />
+      <entry key="S60" value="4.181570329021555" />
+      <entry key="M2" value="8.481718090756834" />
+      <entry key="M5" value="14.676306055851079" />
+      <entry key="M10" value="18.15929918837678" />
+      <entry key="M15" value="20.8209557478244" />
+      <entry key="M30" value="33.04616023512137" />
+      <entry key="H1" value="63.08829238332625" />
+      <entry key="H2" value="146.29120726687876" />
+      <entry key="H4" value="379.5306532296684" />
+      <entry key="D1" value="1364.007422940842" />
+      <entry key="W1" value="1778.3723874696614" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -194,7 +199,7 @@
       <workItem from="1795990361346" duration="98000" />
       <workItem from="1795990787122" duration="46000" />
       <workItem from="1797004526973" duration="1770000" />
-      <workItem from="1797008935286" duration="1588000" />
+      <workItem from="1797008935286" duration="4721000" />
     </task>
     <task id="LOCAL-00001" summary="Uff">
       <option name="closed" value="true" />
@@ -324,7 +329,15 @@
       <option name="project" value="LOCAL" />
       <updated>1795981442087</updated>
     </task>
-    <option name="localTasksCounter" value="17" />
+    <task id="LOCAL-00017" summary="Kod - Iza">
+      <option name="closed" value="true" />
+      <created>1797011138522</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1797011138522</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -356,7 +369,8 @@
     <MESSAGE value="Interpretowalność modeli + wykresu" />
     <MESSAGE value="Interpretowalność modeli + wykresy - poprawki" />
     <MESSAGE value="Interpretowalność modeli + wykresy - finalna wersja" />
-    <option name="LAST_COMMIT_MESSAGE" value="Interpretowalność modeli + wykresy - finalna wersja" />
+    <MESSAGE value="Kod - Iza" />
+    <option name="LAST_COMMIT_MESSAGE" value="Kod - Iza" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Uczenie_maszynowe$kod_Wacawik_Zientarska.coverage" NAME="kod_Wacławik_Zientarska Coverage Results" MODIFIED="1797009732355" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/EDP" />
