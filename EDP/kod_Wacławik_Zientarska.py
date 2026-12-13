@@ -433,6 +433,7 @@ def diagnostyka(model, y, X):
     return tabela
 
 
+# 4.1-4.3 Testy autokorelacji, heteroskedastyczności i normalności
 # Testy dla każdego modelu
 # Autokorelacja: H0 - brak autokorelacji 1. rzędu
 # Heteroskedastyczność: H0 - homoskedastyczność (w teście Walda: jednakowa wariancja w województwach)
@@ -454,6 +455,8 @@ for wiersz, (nazwa, model) in zip(osie, modele.items()):
     wiersz[0].set_title(f"{nazwa} - histogram reszt")
     stats.probplot(e, dist="norm", plot=wiersz[1])
     wiersz[1].set_title(f"{nazwa} - wykres Q-Q")
+    wiersz[1].set_xlabel("Kwantyle teoretyczne")
+    wiersz[1].set_ylabel("Kwantyle reszt")
     wiersz[2].scatter(dopasowane, e, s=10)
     wiersz[2].axhline(0, color="grey", linestyle="--")
     wiersz[2].set_title(f"{nazwa} - reszty a wartości dopasowane")
@@ -502,6 +505,23 @@ porownanie = pd.concat({"FE jednokierunkowy": diagnostyka(model_fe, y, X)["p-val
                        axis=1)
 print(porownanie.round(4).to_string())
 
+# Zestawienie wyników testów dla wszystkich modeli (tabele w częściach 4.1-4.3)
+# Model po doborze zmiennych ma inne zmienne, więc testujemy go z X_final.
+modele_testy = {nazwa: (model, X) for nazwa, model in modele.items()}
+modele_testy["Po doborze zmiennych"] = (model_final, X_final)
+
+statystyki_testow, pvalue_testow, opis_reszt = {}, {}, {}
+for nazwa, (model, X_) in modele_testy.items():
+    tabela = diagnostyka(model, y, X_)
+    statystyki_testow[nazwa] = tabela["statystyka"]
+    pvalue_testow[nazwa] = tabela["p-value"]
+    e = reszty(model)
+    opis_reszt[nazwa] = {"rho": e.corr(opoznienie(e)), "skosnosc": stats.skew(e),
+                         "kurtoza": stats.kurtosis(e, fisher=False)}
+print(pd.DataFrame(statystyki_testow).T.round(4).to_string())
+print(pd.DataFrame(pvalue_testow).T.round(4).to_string())
+print(pd.DataFrame(opis_reszt).T.round(3).to_string())
+
 # Wykresy reszt modelu po doborze zmiennych
 dopasowane_final = y.loc[e_final.index] - e_final  # wartości dopasowane razem z efektami
 fig, osie = plt.subplots(1, 3, figsize=(15, 4.5))
@@ -509,6 +529,8 @@ osie[0].hist(e_final, bins=25)
 osie[0].set_title("Histogram reszt")
 stats.probplot(e_final, dist="norm", plot=osie[1])
 osie[1].set_title("Wykres Q-Q")
+osie[1].set_xlabel("Kwantyle teoretyczne")
+osie[1].set_ylabel("Kwantyle reszt")
 osie[2].scatter(dopasowane_final, e_final, s=10)
 osie[2].axhline(0, color="grey", linestyle="--")
 osie[2].set_title("Reszty a wartości dopasowane")
@@ -723,7 +745,7 @@ plt.savefig(os.path.join("wykresy", "rzeczywiste_dopasowane.png"), dpi=150)
 plt.show()
 
 
-# Model dynamiczny
+# 6. Model dynamiczny
 
 # 6.1 Zmienna opóźniona: bezrobocie z poprzedniego roku w tym samym województwie
 panel_dyn = panel.copy()
