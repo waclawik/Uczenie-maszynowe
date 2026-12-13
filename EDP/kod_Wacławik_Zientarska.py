@@ -578,24 +578,44 @@ def wsp_autokorelacji(e):
 rho_woj = e_final.groupby(level="wojewodztwo").apply(wsp_autokorelacji)
 print(rho_woj.round(3).sort_values().to_string())
 
+# Dla porównania: rho z osobnych regresji MNK dla każdego województwa.
+# Przy 14 obserwacjach i 5 parametrach osobna regresja dopasowuje się do trendu województwa i zaniża rho.
+def rho_osobna_regresja(df):
+    r = OLS(df[zmienna_y], add_constant(df[zmienne_final])).fit().resid
+    d = pd.concat([r.rename("res"), r.shift(1).rename("res_lag")], axis=1).dropna()
+    return OLS(d["res"], d[["res_lag"]]).fit().params["res_lag"]
+
+
+rho_osobne = panel.groupby(level="wojewodztwo").apply(rho_osobna_regresja)
+print("rho z osobnych regresji (średnio):", round(rho_osobne.mean(), 3),
+      " | rho z reszt modelu panelowego (średnio):", round(rho_woj.mean(), 3))
+
 # |rho| musi być mniejsze od 1 (proces AR(1) stacjonarny), więc ucinamy wartości do przedziału [-0,99; 0,99]
 rho_woj = rho_woj.clip(-0.99, 0.99)
 
-# Krok 2: przekształcenie zmiennych: z_it - rho_i * z_i,t-1 (dla y i każdej zmiennej X).
+# Krok 2: przekształcenie zmiennych: z_it - rho_i * z_i,t-1 (dla y, każdej zmiennej X i zmiennych zero-jedynkowych lat).
+# Efekt czasowy po przekształceniu to lambda_t - rho_i * lambda_{t-1} - zależy od rho_i, więc nie jest wspólny
+# dla województw. Dlatego lata wchodzą jako zmienne zero-jedynkowe przekształcone tak samo jak X.
+# Rok 2010 pomijamy (suma wszystkich przekształconych dummy = 1 - rho_i, czyli współliniowość z efektami województw).
 # Pierwszy rok (2010) nie ma poprzednika, więc wypada z próby.
 kolumny = [zmienna_y] + zmienne_final
+lata_d = pd.get_dummies(panel.index.get_level_values("rok"), prefix="rok", dtype=float)
+lata_d.index = panel.index
+dummy_lat = list(lata_d.columns[1:])
+baza = pd.concat([panel[kolumny], lata_d], axis=1)
 rho_obs = panel.index.get_level_values("wojewodztwo").map(rho_woj).to_numpy()
-opoznione = panel[kolumny].groupby(level="wojewodztwo").shift(1)
-dane_ar = (panel[kolumny] - opoznione.mul(rho_obs, axis=0)).dropna()
+opoznione = baza.groupby(level="wojewodztwo").shift(1)
+dane_ar = (baza - opoznione.mul(rho_obs, axis=0)).dropna()
 
 y_ar = dane_ar[zmienna_y]
-X_ar = add_constant(dane_ar[zmienne_final])  # stała i tak jest pochłaniana przez efekty województw
+X_ar = dane_ar[zmienne_final + dummy_lat]          # stałej nie dodajemy - pochłaniają ją efekty województw
+X_ar_diag = add_constant(dane_ar[zmienne_final])   # tylko do funkcji diagnostyka(), która wymaga kolumny "const"
 
 # Krok 3: ponowne oszacowanie modelu na przekształconych zmiennych
-model_ar = PanelOLS(y_ar, X_ar, entity_effects=True, time_effects=True).fit()
+model_ar = PanelOLS(y_ar, X_ar, entity_effects=True).fit()
 print(model_ar)
 print("\nModel po eliminacji autokorelacji")
-print(diagnostyka(model_ar, y_ar, X_ar).round(4).to_string())
+print(diagnostyka(model_ar, y_ar, X_ar_diag).round(4).to_string())
 e_ar = reszty(model_ar)
 print("Autokorelacja reszt rzędu 1:", round(e_ar.corr(opoznienie(e_ar)), 3))
 
@@ -607,10 +627,10 @@ wariancja_woj = r2.groupby(level="wojewodztwo").transform("mean")
 print(r2.groupby(level="wojewodztwo").mean().round(3).sort_values().to_string())
 
 # Krok 2: podzielenie zmiennych przez pierwiastek z wariancji i ponowne oszacowanie modelu.
-# Argument weights = 1 / wariancja robi dokładnie to samo co podzielenie y, X i efektów
-# przez pierwiastek z wariancji województwa (dzięki temu poprawnie dzieli też efekty czasowe).
+# Argument weights = 1 / wariancja robi dokładnie to samo co podzielenie y, X (w tym dummy lat)
+# przez pierwiastek z wariancji województwa.
 wagi = 1 / wariancja_woj
-model_wmnk = PanelOLS(y_ar, X_ar, entity_effects=True, time_effects=True, weights=wagi).fit()
+model_wmnk = PanelOLS(y_ar, X_ar, entity_effects=True, weights=wagi).fit()
 print(model_wmnk)
 
 
@@ -637,7 +657,7 @@ print("Jarque-Bera:", tuple(round(v, 4) for v in stats.jarque_bera(e_std)),
 
 # Porównanie modeli
 # Resztkowa autokorelacja po przekształceniach nie jest zerowa, dlatego dla porównania model WMNK szacujemy też z błędami Driscolla-Kraaya.
-model_wmnk_dk = PanelOLS(y_ar, X_ar, entity_effects=True, time_effects=True,
+model_wmnk_dk = PanelOLS(y_ar, X_ar, entity_effects=True,
                          weights=wagi).fit(cov_type="kernel")
 print(compare({"Model po doborze zmiennych (D-K)": model_final,
                "Po eliminacji autokorelacji": model_ar,
@@ -648,7 +668,7 @@ print(compare({"Model po doborze zmiennych (D-K)": model_final,
 # 5. Prezentacja ostatecznej postaci modelu i jego ocena
 
 model_ostateczny = model_wmnk
-b = model_ostateczny.params.drop("const")  # parametry bez stałej (stałej nie interpretujemy)
+b = model_ostateczny.params[zmienne_final]  # tylko zmienne objaśniające (bez dummy lat i stałej)
 
 # Postać modelu
 rownanie = "bezrobocie_it = " + " ".join(f"{v:+.4f}*{k}_it" for k, v in b.items()) + " + u_i + lambda_t + e_it"
@@ -673,14 +693,15 @@ tabela_param = pd.DataFrame({
     "t": model_ostateczny.tstats,
     "p-value": model_ostateczny.pvalues,
     "dolna 95%": przedzialy["lower"],
-    "górna 95%": przedzialy["upper"]}).drop(index="const")
+    "górna 95%": przedzialy["upper"]}).loc[zmienne_final]
 tabela_param["istotność"] = tabela_param["p-value"].apply(gwiazdki)
 print(tabela_param.round(4).to_string())
 print("*** p < 0,01; ** p < 0,05; * p < 0,1")
 
-# Test F łącznej istotności zmiennych objaśniających (H0: wszystkie parametry = 0)
-F = model_ostateczny.f_statistic
-print(f"Test F: F = {F.stat:.3f}, p-value = {F.pval:.4g}")
+# Test Walda łącznej istotności zmiennych objaśniających (H0: wszystkie 4 parametry = 0).
+# Model zawiera też zmienne zero-jedynkowe lat, dlatego test obejmuje tylko zmienne objaśniające.
+F = model_ostateczny.wald_test(formula=", ".join(f"{z} = 0" for z in zmienne_final))
+print(f"Test Walda: W = {F.stat:.3f}, chi2({len(zmienne_final)}), p-value = {F.pval:.4g}")
 
 # 5.2 Ocena współczynnika determinacji
 # R² z modelu dotyczy przekształconych (ważonych) zmiennych. Aby ocenić dopasowanie do
@@ -760,11 +781,12 @@ model_dyn = PanelOLS(y_dyn, x_dyn, entity_effects=True, time_effects=True).fit(c
 print(model_dyn)
 
 # Diagnostyka reszt modelu dynamicznego
-# (test Wooldridge'a pomijamy - nie jest poprawny, gdy wśród zmiennych jest opóźniona zmienna objaśniana)
+# Gdy wśród zmiennych jest opóźniona zmienna objaśniana, test Wooldridge'a nie jest poprawny,
+# a statystyka Durbina-Watsona jest obciążona w stronę 2. Autokorelację badamy testem Breuscha-Godfreya.
 e_dyn = reszty(model_dyn)
 print("\nModel dynamiczny - diagnostyka reszt")
 print("Autokorelacja reszt rzędu 1:", round(e_dyn.corr(opoznienie(e_dyn)), 3))
-print("Durbin-Watson panelowy:", round(statystyka_dw(model_dyn), 3))
+print("Breusch-Godfrey: LM = {:.3f}, p-value = {:.4f}".format(*test_breusch_godfrey(model_dyn, x_dyn)))
 print("Wald (heterosk. grupowa): W = {:.2f}, p-value = {:.4g}".format(*test_wald_grupowy(model_dyn)))
 print("Jarque-Bera: JB = {:.3f}, p-value = {:.4f}".format(*stats.jarque_bera(e_dyn)))
 print("Shapiro-Wilk: W = {:.4f}, p-value = {:.4f}".format(*stats.shapiro(e_dyn)))
@@ -796,6 +818,17 @@ print(model_ah.summary)
 
 # Siła instrumentu (pierwszy etap): F > 10 oznacza wystarczająco silny instrument
 print(model_ah.first_stage.diagnostics)
+
+# Egzogeniczność instrumentu: bezrobocie z t-2 jest dobrym instrumentem, gdy składnik losowy w poziomach
+# nie jest autokorelowany. Wtedy reszty w pierwszych różnicach mają autokorelację 1. rzędu (ok. -0,5),
+# ale nie mają autokorelacji 2. rzędu. H0: brak autokorelacji rzędu k reszt w różnicach.
+e_ah = pd.Series(model_ah.resids.values, index=dane_ah.index, name="e")
+for k in (1, 2):
+    d = pd.concat([e_ah, opoznienie(e_ah, k).rename("e_lag")], axis=1).dropna()
+    grupy_k = pd.factorize(d.index.get_level_values(0))[0]
+    test_k = OLS(d["e"], d[["e_lag"]]).fit(cov_type="cluster", cov_kwds={"groups": grupy_k})
+    print(f"AR({k}) reszt w różnicach: rho = {d['e'].corr(d['e_lag']):.3f}, "
+          f"t = {test_k.tvalues.iloc[0]:.3f}, p-value = {test_k.pvalues.iloc[0]:.4f}")
 
 # 6.4 Porównanie: model statyczny, FE dynamiczny, Anderson-Hsiao
 nazwy = {"bezrobocie_lag": "bezrobocie_lag", "d_bezrobocie_lag": "bezrobocie_lag"}
